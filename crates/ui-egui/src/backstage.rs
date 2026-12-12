@@ -368,8 +368,8 @@ fn info(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
         }
         // Its calendar servers want a password of their own that nothing here has (#209).
         crate::dav_password_ask::info_row(app, ui, t, a.id);
-        // Where its calendars and contacts are kept, on a calendar server (#209).
-        crate::dav_settings::info_row(app, ui, t, a);
+        // The last calendar-server read, apart from the settings in File › Options.
+        crate::dav_settings::info_status_row(app, ui, t, a);
         // Where keeping the to-dos, the rules, the automatic replies and the categories in step
         // with Outlook stands, in one line, with a way to turn it on (#661); what each stands at
         // is its tip.
@@ -622,10 +622,101 @@ fn subscribed_calendars(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
             if can_update && !needs_address && ui.link(tl!("Update Now")).clicked() {
                 let _ = app.run("calendar.refreshSubscribed", json!({"id": id}));
             }
+            let mut edit = app.subscribed.edits.remove(&id);
+            if edit.is_none() && ui.button(tl!("Edit…")).clicked() {
+                let address = app.subscription_address(id).unwrap_or_default();
+                edit = Some(crate::subscribed::SubscriptionEdit {
+                    name: name.clone(),
+                    address: address.clone(),
+                    original_address: address,
+                    shown: false,
+                    error: String::new(),
+                });
+            }
             if ui.link(tl!("Unsubscribe")).clicked() {
                 let _ = app.run("calendar.unsubscribe", json!({"id": id}));
             }
+            if let Some(edit) = edit {
+                app.subscribed.edits.insert(id, edit);
+            }
         });
+        if let Some(mut edit) = app.subscribed.edits.remove(&id) {
+            ui.label(tl!("Calendar name"));
+            ui.add(egui::TextEdit::singleline(&mut edit.name).char_limit(mailcraft_model::MAX_NAME).desired_width(f32::INFINITY));
+            ui.label(tl!("Calendar address"));
+            let watch = app.secret_watch();
+            let room = egui::Margin::from(ui.spacing().button_padding);
+            crate::secret_field::field(ui, &mut edit.address, &mut edit.shown, watch, room, |field| {
+                field.char_limit(mailcraft_model::subscription::MAX_ADDRESS)
+            });
+            ui.label(
+                egui::RichText::new(tl!("The address may contain a private token and is kept out of mailbox files.")).color(t.text_dim).size(11.0),
+            );
+            let mut save = false;
+            let mut cancel = false;
+            crate::rtl::line(ui, |ui| {
+                save = ui.button(tl!("Save changes")).clicked();
+                cancel = ui.button(tl!("Cancel")).clicked();
+            });
+            if save {
+                let mut params = json!({"id": id, "name": edit.name.trim()});
+                if edit.address.trim() != edit.original_address {
+                    params["address"] = json!(edit.address.trim());
+                }
+                match app.execute("calendar.subscriptionSettings", params) {
+                    Ok(_) => {
+                        edit.error.clear();
+                        cancel = true;
+                    }
+                    Err(error) => edit.error = error,
+                }
+            }
+            if !edit.error.is_empty() {
+                ui.label(egui::RichText::new(&edit.error).color(t.red).size(11.0));
+            }
+            if !cancel && app.session.mailbox.calendar(id).is_some_and(|c| c.is_subscribed()) {
+                app.subscribed.edits.insert(id, edit);
+            }
+        }
+        let (username, password) = app.subscription_credentials(id);
+        let mut credentials = app.subscribed.credential_edits.remove(&id).unwrap_or(crate::subscribed::SubscriptionCredentialEdit {
+            username,
+            password,
+            ..Default::default()
+        });
+        let watch = app.secret_watch();
+        let room = egui::Margin::from(ui.spacing().button_padding);
+        ui.collapsing(tl!("Sign-in"), |ui| {
+            ui.label(tl!("User name"));
+            crate::text_menu::field(
+                ui.add(
+                    egui::TextEdit::singleline(&mut credentials.username)
+                        .char_limit(mailcraft_model::subscription::MAX_USERNAME)
+                        .desired_width(f32::INFINITY),
+                ),
+            );
+            ui.label(tl!("Password"));
+            crate::secret_field::field(ui, &mut credentials.password, &mut credentials.shown, watch, room, |edit| {
+                edit.char_limit(mailcraft_model::subscription::MAX_PASSWORD)
+            });
+            ui.label(
+                egui::RichText::new(tl!("Sent only over HTTPS to this calendar's server. If your provider requires an app password, use it here."))
+                    .color(t.text_dim)
+                    .size(11.0),
+            );
+            if needs_address {
+                ui.label(egui::RichText::new(tl!("Enter the calendar address again before saving its sign-in.")).color(t.text_dim).size(11.0));
+            } else if ui.button(tl!("Save sign-in")).clicked() {
+                match app.save_subscription_credentials(id, &credentials.username, &credentials.password) {
+                    Ok(()) => credentials.error.clear(),
+                    Err(error) => credentials.error = error,
+                }
+            }
+            if !credentials.error.is_empty() {
+                ui.label(egui::RichText::new(&credentials.error).color(t.red).size(11.0));
+            }
+        });
+        app.subscribed.credential_edits.insert(id, credentials);
         if needs_address {
             let mut again = app.subscribed.again.take().filter(|(calendar, ..)| *calendar == id).unwrap_or((id, String::new(), String::new()));
             let mut submit = false;
@@ -1347,6 +1438,32 @@ fn options(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     });
     // (The mailbox's own working hours are the ones in effect unless this says otherwise.)
     crate::calendar_view::work_hours_option(app, ui);
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        row(ui, tl!("CalDAV calendar sync"), |ui| {
+            let mut enabled = app.ui.caldav_enabled;
+            if ui.checkbox(&mut enabled, tl!("Read calendars from CalDAV servers")).changed() {
+                let _ = app.execute("ui.caldavEnabled", json!({"value": enabled}));
+            }
+        });
+        ui.label(
+            egui::RichText::new(tl!(
+                "Off by default. Configure each account's calendar server here. Event changes are sent to calendars whose servers allow writing."
+            ))
+            .font(regular(11.5))
+            .color(t.text_dim),
+        );
+        if app.session.dav_enabled {
+            let accounts: Vec<mailcraft_model::Account> =
+                app.session.mailbox.accounts.iter().filter(|account| account.may_have_dav()).cloned().collect();
+            if !accounts.is_empty() {
+                section(ui, tl!("Calendars and Contacts"), t);
+                for account in accounts {
+                    crate::dav_settings::options_row(app, ui, t, &account);
+                }
+            }
+        }
+    }
     row(ui, tl!("Reminder for new appointments"), |ui| {
         let label = |m: Option<u32>| match m {
             None => tl!("None").to_string(),

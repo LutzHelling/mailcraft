@@ -14,6 +14,10 @@ this code base.
 
 ## Ranked
 
+Gap 5's detailed synopsis predates CalDAV event writes. The desktop preview now sends event
+creation, edits and deletion only when the server grants write rights and the current resource
+ETag is known. Single-occurrence edits, invitation responses and CardDAV writes remain missing.
+
 | # | Gap | B | Evidence | Impact | Hours | Doc |
 |---|---|---|---|---|---|---|
 | 1 | **Limited live interoperability.** MailCraft is in daily use on one Microsoft 365 mailbox. Windows acceptance now also covers Gmail/Workspace OAuth, real app-password authentication, restart/reconnect and explicit conversion with downloaded mail preserved; SMTP authentication was checked without sending. Other providers, self-hosted servers, real outbound delivery for this Google contribution and other desktop platforms still need broader acceptance. Automated tests remain synthetic; no CI job runs against a mail server in a container | B | `crates/net/src/fake.rs`; [Google acceptance scope](google-accounts.md#what-has-been-verified-and-what-has-not) | People on untested servers, platforms or organisation policies | 20–40 | [ROADMAP.md](../ROADMAP.md#the-beta-checklist) |

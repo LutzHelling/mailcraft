@@ -7,7 +7,10 @@ use std::cell::RefCell;
 
 use mailcraft_dav::http::{HttpExchange, HttpRequest, HttpResponse, TransportError};
 use mailcraft_dav::standin::{Quirks, StandIn};
-use mailcraft_model::{DavAsk, DavAskCollection, DavKnown, DavProblem, DavRead, DavReadState, DavWrite, DavWriteKind, DavWriteResult};
+use mailcraft_model::remote::{EventChangeKind, EventOp, EventResult};
+use mailcraft_model::{
+    DavAsk, DavAskCollection, DavChanges, DavKnown, DavProblem, DavRead, DavReadState, DavUploaded, DavWrite, DavWriteKind, DavWriteResult,
+};
 
 use super::*;
 
@@ -76,6 +79,128 @@ fn names(read: &DavRead) -> Vec<String> {
     let mut names: Vec<String> = read.changes.iter().filter(|c| !c.gone).map(|c| c.href.rsplit('/').next().unwrap_or_default().to_string()).collect();
     names.sort();
     names
+}
+
+fn write_changes(write: DavWrite) -> DavChanges {
+    DavChanges { account: 7, email: USER.into(), server: String::new(), writes: vec![write], ..Default::default() }
+}
+
+fn send_one(s: &StandIn, changes: &DavChanges) -> DavUploaded {
+    let held = Held::new(Some(PASSWORD));
+    send(&ask(s, false, Vec::new()), changes, &held.lookup(), s, NOW, &Limits::default())
+}
+
+#[test]
+fn create_uses_a_conditional_put_and_answers_the_basic_challenge_only_for_its_home() {
+    let s = server();
+    let collection = s.collection_url("work");
+    let body = event("made", "20261201T100000Z");
+    let changes = write_changes(DavWrite {
+        kind: DavWriteKind::Create,
+        collection: collection.clone(),
+        name: "mailcraft-token".into(),
+        raw: Some(body.clone()),
+        ops: vec![EventOp { kind: EventChangeKind::Create, event: 42, token: "token".into(), ..Default::default() }],
+        ..Default::default()
+    });
+    let uploaded = send_one(&s, &changes);
+
+    assert_eq!(uploaded.problem, DavProblem::None);
+    assert_eq!(uploaded.uploaded.outcomes.len(), 1);
+    assert_eq!(uploaded.uploaded.outcomes[0].result, EventResult::Done);
+    assert_eq!(uploaded.uploaded.outcomes[0].remote, format!("{collection}mailcraft-token.ics"));
+    assert!(uploaded.uploaded.outcomes[0].change_key.is_empty(), "the download refreshes the ETag and cached body");
+    assert_eq!(s.body_of("work", "mailcraft-token.ics").as_deref(), Some(body.as_str()));
+    assert_eq!(s.writes(), 1);
+    assert!(s.violations().is_empty(), "{:?}", s.violations());
+    assert_eq!(uploaded.signed_in, vec![ORIGIN.to_string()]);
+    let seen = s.seen();
+    assert!(!seen[0].credential, "a password is not sent before the origin challenges");
+    assert!(seen[1].authorized && seen[1].credential);
+}
+
+#[test]
+fn replace_quotes_a_safe_unquoted_etag_and_delete_uses_the_current_etag() {
+    let s = server();
+    let initial = event("a", "20261201T100000Z");
+    let etag = s.put_directly("work", "a.ics", &initial).unwrap();
+    let unquoted_etag = etag.trim_matches('"').to_string();
+    let href = format!("{}{}/a.ics", ORIGIN, "/dav/cal/owner/work");
+    let updated = event("a", "20261202T100000Z");
+    let replace = write_changes(DavWrite {
+        kind: DavWriteKind::Replace,
+        collection: s.collection_url("work"),
+        href: href.clone(),
+        etag: unquoted_etag.clone(),
+        raw: Some(updated.clone()),
+        ops: vec![EventOp { kind: EventChangeKind::Update, event: 1, remote: href.clone(), change_key: unquoted_etag, ..Default::default() }],
+        ..Default::default()
+    });
+    let result = send_one(&s, &replace);
+    assert_eq!(result.uploaded.outcomes[0].result, EventResult::Done);
+    assert_eq!(s.body_of("work", "a.ics").as_deref(), Some(updated.as_str()));
+    assert!(s.etag_of("work", "a.ics").as_deref() != Some(etag.as_str()));
+    assert!(s.violations().is_empty(), "{:?}", s.violations());
+
+    let current = s.etag_of("work", "a.ics").unwrap();
+    let delete = write_changes(DavWrite {
+        kind: DavWriteKind::Delete,
+        collection: s.collection_url("work"),
+        href: href.clone(),
+        etag: current.clone(),
+        ops: vec![EventOp { kind: EventChangeKind::Delete, event: 1, remote: href, change_key: current, ..Default::default() }],
+        ..Default::default()
+    });
+    let result = send_one(&s, &delete);
+    assert_eq!(result.uploaded.outcomes[0].result, EventResult::Done);
+    assert_eq!(s.count("work"), 0);
+    assert!(s.violations().is_empty(), "{:?}", s.violations());
+}
+
+#[test]
+fn a_stale_etag_is_not_overwritten() {
+    let s = server();
+    let original = event("a", "20261201T100000Z");
+    s.put_directly("work", "a.ics", &original);
+    let href = format!("{}{}/a.ics", ORIGIN, "/dav/cal/owner/work");
+    let changes = write_changes(DavWrite {
+        kind: DavWriteKind::Replace,
+        collection: s.collection_url("work"),
+        href: href.clone(),
+        etag: "\"stale\"".into(),
+        raw: Some(event("a", "20261202T100000Z")),
+        ops: vec![EventOp { kind: EventChangeKind::Update, event: 1, remote: href, change_key: "\"stale\"".into(), ..Default::default() }],
+        ..Default::default()
+    });
+    let result = send_one(&s, &changes);
+
+    assert_eq!(result.problem, DavProblem::ServerErrors);
+    assert_eq!(result.uploaded.outcomes[0].result, EventResult::Failed);
+    assert!(result.uploaded.outcomes[0].error.contains("changed on the server"));
+    assert!(result.uploaded.outcomes[0].error.contains("HTTP 412"));
+    assert_eq!(s.body_of("work", "a.ics").as_deref(), Some(original.as_str()));
+    assert!(s.violations().is_empty(), "{:?}", s.violations());
+}
+
+#[test]
+fn an_invalid_etag_explains_why_the_calendar_write_was_not_sent() {
+    let s = server();
+    let href = format!("{}{}/a.ics", ORIGIN, "/dav/cal/owner/work");
+    let changes = write_changes(DavWrite {
+        kind: DavWriteKind::Replace,
+        collection: s.collection_url("work"),
+        href: href.clone(),
+        etag: "not an etag".into(),
+        raw: Some(event("a", "20261202T100000Z")),
+        ops: vec![EventOp { kind: EventChangeKind::Update, event: 1, remote: href, change_key: "not an etag".into(), ..Default::default() }],
+        ..Default::default()
+    });
+
+    let result = send_one(&s, &changes);
+
+    assert_eq!(result.uploaded.outcomes[0].result, EventResult::Failed);
+    assert!(result.uploaded.outcomes[0].error.contains("ETag") && result.uploaded.outcomes[0].error.contains("entity-tag"));
+    assert_eq!(s.writes(), 0, "an invalid ETag must not reach the server");
 }
 
 #[test]

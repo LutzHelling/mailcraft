@@ -574,6 +574,11 @@ msgstr "Yalnızca kişilerin meşgul olduğu zamanları gösteren bir takvimde k
 msgid "A calendar that only shows when people are busy has nothing that can be deleted."
 msgstr "Yalnızca kişilerin meşgul olduğu zamanları gösteren bir takvimde silinebilecek bir öğe yoktur."
 
+#. what a command says
+#: crates/engine/src/cmd/calendar_subscribed.rs
+msgid "A calendar with this name already exists."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
@@ -983,7 +988,7 @@ msgid "ACCOUNTS ON THIS COMPUTER"
 msgstr "BU BİLGİSAYARDAKİ HESAPLAR"
 
 #. date and time, interface
-#: crates/i18n/src/date.rs crates/ui-egui/src/calendar_view.rs
+#: crates/i18n/src/date.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "AM"
 msgstr "ÖÖ"
@@ -2246,9 +2251,8 @@ msgstr "Abone Olunan Takvimi Uygula"
 
 #. command label
 #: crates/engine/src/cmd/dav_sync.rs
-#, fuzzy
-msgid "Apply Uploaded Calendar and Contacts Changes"
-msgstr "Yüklenen Takvim ve Kişi Değişikliklerini Uygula"
+msgid "Apply Uploaded CalDAV Event Changes"
+msgstr ""
 
 #. interface, ribbon, ribbon location
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/meeting.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
@@ -3178,6 +3182,31 @@ msgstr "Konuya Göre"
 msgid "By mail"
 msgstr "E-postayla"
 
+#. command label
+#: crates/ui-egui/src/lib.rs
+msgid "CalDAV Calendar Sync"
+msgstr ""
+
+#. command label
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "CalDAV Event Changes to Send"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "CalDAV calendar sync"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "CalDAV event responses and single-occurrence changes are not supported yet"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "CalDAV event responses are not supported yet"
+msgstr ""
+
 #. android, command label, interface, name, ribbon, ribbon location, what a command says
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Navigation.kt crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/selection.rs crates/engine/src/cmd/calendar/share.rs crates/engine/src/cmd/calendar_settings.rs crates/engine/src/cmd/view.rs crates/engine/src/session.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/printing.rs crates/ui-egui/src/reading/invitation.rs crates/ui-egui/src/ribbon.rs
 #, fuzzy
@@ -3214,11 +3243,10 @@ msgstr "Takvim İki Kez Listelenmiş"
 msgid "Calendar Server Password"
 msgstr "Takvim Sunucusu Parolası"
 
-#. command label
-#: crates/engine/src/cmd/dav_sync.rs
-#, fuzzy
-msgid "Calendar and Contacts Changes to Send"
-msgstr "Gönderilecek Takvim ve Kişi Değişiklikleri"
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Calendar address"
+msgstr ""
 
 #. command label
 #: crates/engine/src/cmd/dav_account.rs
@@ -3239,13 +3267,23 @@ msgid "Calendar and contacts need your permission: File › Info › Connect cal
 msgstr "Takvim ve kişiler izninizi gerektiriyor: Dosya › Bilgi › Takvim ve kişileri bağla"
 
 #. interface
+#: crates/ui-egui/src/dav_job.rs
+msgid "Calendar changes could not be prepared for sending."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Calendar name"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Calendars"
 msgstr "Takvimler"
 
 #. interface
-#: crates/ui-egui/src/dav_settings.rs
+#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Calendars and Contacts"
 msgstr "Takvimler ve Kişiler"
@@ -3383,7 +3421,7 @@ msgid "Can't sign"
 msgstr "İmzalanamıyor"
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MovePerson.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PersonEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/help.rs crates/ui-egui/src/chrome.rs crates/ui-egui/src/close_to_tray.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/encryption.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/gnome_accounts.rs crates/ui-egui/src/import_pst.rs crates/ui-egui/src/import_tree.rs crates/ui-egui/src/meeting_dialogs.rs crates/ui-egui/src/printing.rs crates/ui-egui/src/report_problem.rs crates/ui-egui/src/security.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MovePerson.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PersonEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/help.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/chrome.rs crates/ui-egui/src/close_to_tray.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/encryption.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/gnome_accounts.rs crates/ui-egui/src/import_pst.rs crates/ui-egui/src/import_tree.rs crates/ui-egui/src/meeting_dialogs.rs crates/ui-egui/src/printing.rs crates/ui-egui/src/report_problem.rs crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Cancel"
 msgstr "İptal"
@@ -3743,12 +3781,6 @@ msgstr "İmzalandıktan sonra değiştirilmiş"
 #, fuzzy
 msgid "Changed: saved when you choose another signature or leave this page."
 msgstr "Değiştirildi: başka bir imza seçtiğinizde veya bu sayfadan ayrıldığınızda kaydedilir."
-
-#. what a command says
-#: crates/engine/src/cmd/dav_sync.rs
-#, fuzzy
-msgid "Changes to calendars and contacts on a server are not sent yet in this version."
-msgstr "Sunucudaki takvim ve kişi değişiklikleri bu sürümde henüz gönderilmiyor."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/forms.rs
@@ -6345,6 +6377,11 @@ msgid "Editing"
 msgstr "Düzenleme"
 
 #. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Edit…"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
 #, fuzzy
 msgid "Either button writes to {name}: your answer, and the time you propose."
@@ -6541,6 +6578,21 @@ msgstr "Parolayı Gir…"
 #, fuzzy
 msgid "Enter a date and a time."
 msgstr "Bir tarih ve saat girin."
+
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "Enter both a user name and password. User names cannot contain a colon or control characters."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Enter the calendar address again before saving its sign-in."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "Enter this calendar's address again before saving its sign-in."
+msgstr ""
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
@@ -10562,6 +10614,16 @@ msgstr "MailCraft, Microsoft'un sayfası için bir tarayıcı açamadı. Bir tar
 msgid "MailCraft couldn't open your browser for Microsoft's approval page. Copy the message instead: the link in it opens the same page."
 msgstr "MailCraft, Microsoft'un onay sayfası için tarayıcınızı açamadı. Bunun yerine iletiyi kopyalayın: içindeki bağlantı aynı sayfayı açar."
 
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "MailCraft couldn't save this calendar's address and sign-in in the system's credential store. It is available for this session only."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "MailCraft couldn't save this sign-in in the system's credential store."
+msgstr ""
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
 #, fuzzy
@@ -12361,7 +12423,7 @@ msgid "Newest on top"
 msgstr "En yeniler üstte"
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/forms.rs crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Next"
 msgstr "Sonraki"
@@ -13655,6 +13717,11 @@ msgid "Off"
 msgstr "Kapalı"
 
 #. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Off by default. Configure each account's calendar server here. Event changes are sent to calendars whose servers allow writing."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/reading/remote.rs
 #, fuzzy
 msgid "Off: pictures are kept in memory only, and downloaded again when next needed, so their server may see more openings."
@@ -14669,7 +14736,7 @@ msgid "PLAIN needs a user name and password without NUL characters"
 msgstr "PLAIN kimlik doğrulaması için NUL karakteri içermeyen bir kullanıcı adı ve parola gerekir"
 
 #. date and time, interface
-#: crates/i18n/src/date.rs crates/ui-egui/src/calendar_view.rs
+#: crates/i18n/src/date.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "PM"
 msgstr "ÖS"
@@ -14771,7 +14838,7 @@ msgid "Part of your mailbox is damaged"
 msgstr "Posta kutunuzun bir bölümü bozuk"
 
 #. interface
-#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/dav_settings.rs
+#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Password"
 msgstr "Parola"
@@ -15182,9 +15249,8 @@ msgstr "İleti listesindeki önizleme satırları"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
-#, fuzzy
-msgid "Preview: calendars and contacts are read-only for now."
-msgstr "Önizleme sürümü: takvimler ve kişiler şimdilik salt okunur."
+msgid "Preview: calendar and contact changes are not all supported yet."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
@@ -15193,7 +15259,7 @@ msgid "Preview: calendars are read-only for now."
 msgstr "Önizleme sürümü: takvimler şimdilik salt okunur."
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/forms.rs crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Previous"
 msgstr "Önceki"
@@ -15505,6 +15571,11 @@ msgstr "Daveti Oku"
 #, fuzzy
 msgid "Read again for each new message. If unavailable, the usual signature is used."
 msgstr "Her yeni iletide yeniden okunur. Kullanılamıyorsa olağan imza kullanılır."
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Read calendars from CalDAV servers"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/advanced_search.rs
@@ -16939,6 +17010,11 @@ msgid "Save as iCalendar…"
 msgstr "iCalendar olarak kaydet…"
 
 #. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Save changes"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
@@ -16985,6 +17061,11 @@ msgstr "Google ile oturum açmaya geçmeden önce bu hesaptaki değişiklikleri 
 #, fuzzy
 msgid "Save out"
 msgstr "Dışa kaydet"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Save sign-in"
+msgstr ""
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
@@ -17978,6 +18059,11 @@ msgstr "Gönderilen Öğeler"
 msgid "Sent as written, without anything that runs or tracks. Up to 32 embedded PNG, JPEG, GIF or WebP pictures are included; additional or unsupported pictures are omitted. Recipients' programs decide whether to load pictures from the web. Editing the signature as text sends a simpler copy instead."
 msgstr "Çalıştırılabilir veya izleme yapan içerik olmadan, yazıldığı biçimde gönderilir. En fazla 32 gömülü PNG, JPEG, GIF veya WebP resmi eklenir; ek veya desteklenmeyen resimler atlanır. Web’deki resimlerin yüklenip yüklenmeyeceğine alıcıların programları karar verir. İmzayı metin olarak düzenlemek, bunun yerine basitleştirilmiş bir kopya gönderir."
 
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Sent only over HTTPS to this calendar's server. If your provider requires an app password, use it here."
+msgstr ""
+
 #. name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -18865,6 +18951,11 @@ msgstr "Bunun yerine kimlik sağlayıcınızla (OAuth 2.0) oturum açın"
 #, fuzzy
 msgid "Sign with"
 msgstr "İmzalama anahtarı"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Sign-in"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/account_setup/oauth_settings.rs
@@ -20018,6 +20109,11 @@ msgstr "Bu takvim web'deki bir takvimin kopyasıdır: olduğu yerde kalır."
 msgid "That calendar is kept by an account's server already."
 msgstr "Bu takvim zaten bir hesabın sunucusu tarafından tutuluyor."
 
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "That calendar is no longer subscribed."
+msgstr ""
+
 #. what a command says
 #: crates/engine/src/cmd/calendar_subscribed.rs
 #, fuzzy
@@ -20217,6 +20313,11 @@ msgid "The .pst file has {what} to import; nothing was imported"
 msgstr ".pst dosyasında içe aktarılacak {what} var; hiçbir şey içe aktarılmadı"
 
 #. interface
+#: crates/ui-egui/src/dav_job.rs
+msgid "The CalDAV server didn't accept an event change: {error}"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The DNS records of {domain} name {hosts} as its mail server, which isn't in your address's own domain."
@@ -20395,6 +20496,11 @@ msgstr "Adres takvimlere veya kişilere götürmüyor. Değiştir… içinde den
 #, fuzzy
 msgid "The address list has more people of that name than it shows: type more of it to find one not listed."
 msgstr "Adres listesinde bu adda gösterilenden daha fazla kişi var: listede olmayan birini bulmak için adın devamını yazın."
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "The address may contain a private token and is kept out of mailbox files."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dialogs.rs
@@ -22271,6 +22377,11 @@ msgid "The sign-in was declined."
 msgstr "Oturum açma reddedildi."
 
 #. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "The sign-in was saved, but MailCraft couldn't queue a calendar update."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/files.rs
 #, fuzzy
 msgid "The signature changed while the signature file picker was open."
@@ -23371,6 +23482,11 @@ msgstr "Bu liste aboneliği {host} adresindeki kendi sayfasından sonlandırır.
 #, fuzzy
 msgid "This list's page isn't one that can be opened."
 msgstr "Bu listenin sayfası açılabilecek türden değil."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "This local account has no mail sign-in; calendar servers need their own password."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -24744,7 +24860,7 @@ msgid "Use {address}"
 msgstr "{address} adresini kullan"
 
 #. interface
-#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs crates/ui-egui/src/dav_settings.rs
+#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "User name"
 msgstr "Kullanıcı adı"
@@ -26114,6 +26230,26 @@ msgid "a Zimbra account's server, address and user name can't be changed once it
 msgstr "bir Zimbra hesabının postaları buraya geldikten sonra sunucusu, adresi ve kullanıcı adı değiştirilemez: hesabı kaldırıp diğerini ekleyin"
 
 #. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "a calendar event is missing its original version"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "a calendar event is missing its safe resource address or ETag"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "a calendar event to create is no longer here"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "a calendar event to update is no longer here"
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs
 #, fuzzy
 msgid "a calendar named \"{name}\" already exists"
@@ -26563,6 +26699,11 @@ msgstr "sizi geri gönderirken kendi adını veren bir kimlik sağlayıcının, 
 msgid "an online archive stays under its mailbox: move that account"
 msgstr "çevrimiçi arşiv kendi posta kutusunun altında kalır: o hesabı taşıyın"
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "an updated calendar resource no longer contains its event"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -26793,6 +26934,11 @@ msgstr "süresi doldu"
 msgid "each Bcc recipient gets a message of their own"
 msgstr "her Gizli alıcı kendine ait bir ileti alır"
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "editing existing CalDAV events is unavailable in this build"
+msgstr ""
+
 #. why a mail server couldn't be used
 #: crates/net/src/lib.rs crates/net/src/sync.rs crates/proto/src/imap/password.rs
 #, fuzzy
@@ -26816,6 +26962,11 @@ msgstr "kimlik sağlayıcınızda MailCraft için kaydedilen istemci kimliğini 
 #, fuzzy
 msgid "enter your identity provider's address (its issuer)"
 msgstr "kimlik sağlayıcınızın adresini (issuer) girin"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "events in one CalDAV resource have inconsistent ETags"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/reading/remote.rs
@@ -27522,6 +27673,11 @@ msgid "no account keeps a window of mail on this computer"
 msgstr "hiçbir hesap bu bilgisayarda postanın bir dönemini tutmuyor"
 
 #. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "no account with a calendar server"
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
 #, fuzzy
 msgid "no account with id {account}"
@@ -28091,6 +28247,11 @@ msgstr "önce düzenlenmekte olan imzayı kaydedin veya kapatın"
 msgid "save the mailbox to a file first: the switch keeps a copy of it beside that file"
 msgstr "önce posta kutusunu bir dosyaya kaydedin: geçiş işlemi bu dosyanın yanında bir kopyasını saklar"
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "save this mailbox before editing events from a CalDAV server"
+msgstr ""
+
 #. why a command can't run
 #: crates/engine/src/cmd/view.rs
 #, fuzzy
@@ -28450,6 +28611,16 @@ msgid "the .pst file's reader stopped before it was done"
 msgstr ".pst dosyası okuyucusu tamamlanmadan durdu"
 
 #. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the CalDAV calendar is no longer configured"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the CalDAV server does not allow changes to this calendar"
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/ews_mail.rs
 #, fuzzy
 msgid "the Inbox of this account hasn't been read yet"
@@ -28616,6 +28787,11 @@ msgstr "bu bilgisayardaki \"{calendar}\" takvimi"
 #, fuzzy
 msgid "the calendar is gone"
 msgstr "takvim artık yok"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the calendar server settings changed while the upload was in progress"
+msgstr ""
 
 #. what a command says
 #: crates/engine/src/import_pst.rs
@@ -29186,6 +29362,11 @@ msgstr "çevrimiçi arşivde henüz sunucuya ulaşmamış değişiklikler var: �
 #, fuzzy
 msgid "the online archive has changes that haven't reached the server yet: Send/Receive first, then say it is kept in Exchange Online"
 msgstr "çevrimiçi arşivde henüz sunucuya ulaşmamış değişiklikler var: önce Gönder/Al yapın, sonra Exchange Online'da tutulduğunu belirtin"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the original calendar resource is unavailable; synchronize it again before editing"
+msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/quote_edit.rs
@@ -30372,6 +30553,11 @@ msgstr "someone@example.org gibi bir adres veya @example.org gibi bir etki alan�
 #, fuzzy
 msgid "unexpected server response: {reason}"
 msgstr "beklenmeyen sunucu yanıtı: {reason}"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "unsupported operation in a CalDAV resource"
+msgstr ""
 
 #. what a command says
 #: crates/model/src/oauth.rs
@@ -32917,6 +33103,22 @@ msgstr "−İkili"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Satır"
+
+#, fuzzy
+#~ msgid "Apply Uploaded Calendar and Contacts Changes"
+#~ msgstr "Yüklenen Takvim ve Kişi Değişikliklerini Uygula"
+
+#, fuzzy
+#~ msgid "Calendar and Contacts Changes to Send"
+#~ msgstr "Gönderilecek Takvim ve Kişi Değişiklikleri"
+
+#, fuzzy
+#~ msgid "Changes to calendars and contacts on a server are not sent yet in this version."
+#~ msgstr "Sunucudaki takvim ve kişi değişiklikleri bu sürümde henüz gönderilmiyor."
+
+#, fuzzy
+#~ msgid "Preview: calendars and contacts are read-only for now."
+#~ msgstr "Önizleme sürümü: takvimler ve kişiler şimdilik salt okunur."
 
 #, fuzzy
 #~ msgid "Saving sends nothing itself. MailCraft then reads the servers on its own. Giving an account other servers can't be undone, and nor can anything done before it."

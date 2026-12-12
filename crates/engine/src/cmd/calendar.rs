@@ -320,7 +320,7 @@ fn fits_server(s: &Session, e: &Event) -> Result<(), CmdError> {
 
 /// Refuse to change what is in a calendar the account may only read.
 fn writable(s: &Session, calendar: Id) -> Result<(), CmdError> {
-    remote::writable(&s.mailbox, calendar)
+    remote::writable_in(s, calendar)
 }
 
 /// Our own palette for calendars, cycled.

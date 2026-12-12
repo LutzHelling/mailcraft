@@ -191,7 +191,13 @@ impl MailApp {
 
     /// Where each account of the open mailbox connects to, one line per account.
     pub fn account_servers(&self) -> Vec<String> {
-        self.session.mailbox.accounts_in_order().into_iter().filter(|a| a.kind.has_server()).map(line).collect()
+        self.session
+            .mailbox
+            .accounts_in_order()
+            .into_iter()
+            .filter(|a| a.kind.has_server() || (a.dav.is_some() && a.may_have_dav()))
+            .map(line)
+            .collect()
     }
 
     /// A mailbox has just taken the place of the one before: it is unconfirmed when it names
@@ -201,7 +207,7 @@ impl MailApp {
     pub(crate) fn judge_mailbox(&mut self) {
         self.unconfirmed = false;
         self.release_services();
-        if !self.session.mailbox.accounts.iter().any(|a| a.kind.has_server()) {
+        if !self.session.mailbox.accounts.iter().any(|a| a.kind.has_server() || (a.dav.is_some() && a.may_have_dav())) {
             return;
         }
         let shared_address = self.has_shared_address();

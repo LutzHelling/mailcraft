@@ -25,6 +25,15 @@ fn date_and_time_fields_read_what_people_type() {
 }
 
 #[test]
+fn localized_numeric_date_orders_spinner_fields() {
+    assert_eq!(numeric_date_layout("19.08.2345"), Some(([DatePart::Day, DatePart::Month, DatePart::Year], ".".to_string())));
+    assert_eq!(numeric_date_layout("08/19/2345"), Some(([DatePart::Month, DatePart::Day, DatePart::Year], "/".to_string())));
+    assert_eq!(numeric_date_layout("2345-08-19"), Some(([DatePart::Year, DatePart::Month, DatePart::Day], "-".to_string())));
+    assert_eq!(numeric_date_layout("19.19.2345"), None);
+    assert_eq!(numeric_date_layout("19 August 2345"), None);
+}
+
+#[test]
 fn fields_become_command_values() {
     assert_eq!(stamp("2026-10-16", "3pm"), "2026-10-16T15:00");
     assert_eq!(stamp(" 2026-10-16 ", "09:05"), "2026-10-16T09:05");

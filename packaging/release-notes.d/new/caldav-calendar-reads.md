@@ -1,0 +1,1 @@
+- Desktop MailCraft can now opt into reading CalDAV calendars from File › Options › Calendar. Set the account's calendar address and user name under File › Info › Calendars and Contacts; if the server needs its own password, provide it for that origin when prompted. Calendar changes remain read-only and are not uploaded.

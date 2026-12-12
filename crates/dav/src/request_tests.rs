@@ -125,30 +125,41 @@ fn changes_and_deletes_carry_if_match_and_checked_etags() {
         assert_eq!((d.method(), d.field("if-match")), (Method::Delete, Some(etag)), "{etag:?}");
     }
 
+    for etag in ["abc", "0123-abcd", "opaque!#$%"] {
+        let expected = format!("\"{etag}\"");
+        let put = e.put_change(Kind::Calendar, COLL, "/cal/owner/work/a.ics", etag, "BEGIN:VCALENDAR").unwrap();
+        assert_eq!(put.field("if-match"), Some(expected.as_str()), "{etag:?}");
+        let delete = e.delete(COLL, "/cal/owner/work/a.ics", etag).unwrap();
+        assert_eq!(delete.field("if-match"), Some(expected.as_str()), "{etag:?}");
+    }
+
     let too_long = format!("\"{}\"", "x".repeat(MAX_TOKEN - 1));
+    let unquoted_too_long = "x".repeat(MAX_TOKEN - 1);
     for etag in [
         "",
         "*",
         "\"stale\", *",
         "\"one\", \"two\"",
-        "abc",
         "\"abc",
         "abc\"",
         "\"a\"b\"",
         "w/\"abc\"",
+        "W/abc",
+        "w/abc",
         " W/\"abc\"",
         "W/\"abc\" ",
         "\"a b\"",
         "\"a\r\nb\"",
         "\"a\0b\"",
         too_long.as_str(),
+        unquoted_too_long.as_str(),
     ] {
         assert_eq!(
             e.put_change(Kind::Calendar, COLL, "/cal/owner/work/a.ics", etag, "x").unwrap_err(),
-            RequestError::Invalid,
+            RequestError::InvalidEntityTag,
             "PUT accepted {etag:?}"
         );
-        assert_eq!(e.delete(COLL, "/cal/owner/work/a.ics", etag).unwrap_err(), RequestError::Invalid, "DELETE accepted {etag:?}");
+        assert_eq!(e.delete(COLL, "/cal/owner/work/a.ics", etag).unwrap_err(), RequestError::InvalidEntityTag, "DELETE accepted {etag:?}");
     }
 
     let big = "a".repeat(MAX_RESOURCE + 1);

@@ -361,6 +361,23 @@ fn an_address_given_again_must_be_the_same_host() {
 }
 
 #[test]
+fn subscription_settings_can_edit_the_name_and_address_without_losing_its_events() {
+    let mut s = session();
+    let id = subscribe(&mut s);
+    came(&mut s, id, &ics(&[("a", "Home match", "20261114T150000Z")]), "\"old\"");
+
+    let address = "https://cal.example.org/private/new.ics";
+    s.run("calendar.subscriptionSettings", &json!({"id": id, "name": "Lutz calendar", "address": address})).unwrap();
+
+    assert_eq!(s.mailbox.calendar(id).unwrap().name, "Lutz calendar");
+    let sub = s.mailbox.calendar(id).unwrap().subscription.as_ref().unwrap();
+    assert_eq!(sub.host, "cal.example.org");
+    assert!(sub.asked);
+    assert!(sub.etag.is_empty() && sub.last_modified.is_empty(), "the new address must be fetched without old validators");
+    assert_eq!(titles(&s, id), ["Home match"]);
+}
+
+#[test]
 fn the_subscription_survives_the_mailbox_file_without_its_address() {
     let mut s = session();
     let id = subscribe(&mut s);

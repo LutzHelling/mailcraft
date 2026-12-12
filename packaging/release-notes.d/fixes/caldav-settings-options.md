@@ -1,0 +1,1 @@
+- Existing CalDAV server settings can now be opened and changed from File › Options after CalDAV sync is enabled.

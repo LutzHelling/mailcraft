@@ -1559,13 +1559,19 @@ fn services(
         })),
         // One-click unsubscribe (#1207): a POST the owner asked for, on its own thread.
         unsubscribe: Some(Box::new(move |url| background(&unsubscribe_ctx, "unsubscribe", move || mailcraft_net::pictures::unsubscribe(&url)))),
-        // A subscribed calendar's file (#209), when the calendar is due: https only, public hosts
-        // only, nothing that says who is asking, size and time capped. The address is the owner's
-        // and may hold a secret: nothing here logs it.
+        // A subscribed calendar's file (#209), when the calendar is due: HTTPS only, public hosts
+        // only, size and time capped. Optional Basic credentials stay bound to the original
+        // origin; neither they nor the address are logged.
         subscription: Some(Box::new(move |job: mailcraft_ui_egui::SubscriptionJob| {
             background(&subscription_ctx, "subscribed calendar", move || mailcraft_ui_egui::SubscriptionDone {
                 calendar: job.calendar,
-                outcome: mailcraft_net::subscription::look(&job.address, &job.etag, &job.last_modified),
+                outcome: mailcraft_net::subscription::look_with_credentials(
+                    &job.address,
+                    &job.username,
+                    &job.password,
+                    &job.etag,
+                    &job.last_modified,
+                ),
             })
         })),
         // An account's calendars from its CalDAV server (#209, a preview): the host
@@ -1574,11 +1580,12 @@ fn services(
         dav: Some(Box::new(move |job: mailcraft_ui_egui::DavJob| {
             background(&dav_ctx, "calendar server", move || {
                 let passwords = job.passwords;
-                let (download, certificate) = mailcraft_net::dav::look(&job.ask, &|origin: &str| passwords.get(origin).cloned());
+                let (download, uploaded, certificate) =
+                    mailcraft_net::dav::look_and_send(&job.ask, &job.changes, &|origin: &str| passwords.get(origin).cloned());
                 if certificate.is_some() {
                     log::warn!("a calendar server's certificate isn't one the system or the owner trusts");
                 }
-                mailcraft_ui_egui::DavDone { download }
+                mailcraft_ui_egui::DavDone { download, uploaded: Some(uploaded) }
             })
         })),
         // Find in File › Info › Calendars and Contacts: the search, on the owner's click, asking

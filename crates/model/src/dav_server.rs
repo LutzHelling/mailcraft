@@ -436,16 +436,16 @@ pub fn origin_of(address: &str) -> Option<String> {
 
 impl crate::Account {
     /// Whether an account of this kind may have calendar and contacts servers of its own: one that
-    /// has mail servers or a server of its own (IMAP, JMAP, Exchange server), not a Microsoft account
-    /// (Microsoft Graph keeps its calendars) nor one that only lives here, nor a shared mailbox
-    /// (which follows its owner's), nor an online archive (which has no server or sign-in of its
-    /// own, and no line in Confirm servers, #2412). Settings that a file gives any other account
+    /// has mail servers or a server of its own (IMAP, JMAP, Exchange server), or a local account
+    /// used as a standalone calendar account; not a Microsoft account (Microsoft Graph keeps its
+    /// calendars), nor a shared mailbox (which follows its owner's), nor an online archive (which
+    /// has no server or sign-in of its own, and no line in Confirm servers, #2412). Settings that a file gives any other account
     /// are never used: nothing is read from them and no password goes there, so that every host a
     /// secret may go to is one Confirm servers shows (#2280). The one place this is decided.
     pub fn may_have_dav(&self) -> bool {
         !self.is_shared()
             && !self.is_archive()
-            && matches!(self.kind, crate::AccountKind::Imap | crate::AccountKind::Jmap | crate::AccountKind::Exchange)
+            && matches!(self.kind, crate::AccountKind::Local | crate::AccountKind::Imap | crate::AccountKind::Jmap | crate::AccountKind::Exchange)
     }
 
     /// Whether the account's contacts are kept on a contacts server (CardDAV) its settings name.
@@ -488,7 +488,7 @@ impl crate::Account {
     /// ([`crate::Account::mail_secret_never_to_dav`]). Fail-closed: such servers always want
     /// their own.
     pub fn dav_own_password(&self) -> bool {
-        self.mail_secret_never_to_dav() || self.dav.as_ref().is_some_and(|d| d.separate_password)
+        self.kind == crate::AccountKind::Local || self.mail_secret_never_to_dav() || self.dav.as_ref().is_some_and(|d| d.separate_password)
     }
 
     /// Whether the account's mail password may be sent to `origin` ([`origin_of`] form): never for

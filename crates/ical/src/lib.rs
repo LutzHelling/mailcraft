@@ -24,6 +24,10 @@
 
 mod lines;
 mod read;
+mod rewrite;
+#[cfg(test)]
+#[path = "rewrite_tests.rs"]
+mod rewrite_tests;
 mod rrule;
 #[cfg(test)]
 mod tests;
@@ -39,6 +43,7 @@ use mailcraft_model::{Event, Task};
 use mailcraft_time::Timestamp;
 
 pub use read::{parse, parse_events};
+pub use rewrite::{EventRemoval, EventUpdate, RewriteError, rewrite_resource};
 pub use rrule::{format_rrule, parse_rrule};
 pub use write::{write, write_in, write_series};
 

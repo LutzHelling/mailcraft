@@ -358,6 +358,71 @@ pub struct DavDownload {
     pub skipped: u32,
 }
 
+/// One CalDAV resource operation. A create names a new resource; replace and delete carry the
+/// resource's ETag so the server can refuse to overwrite a newer copy.
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct DavWrite {
+    pub kind: DavWriteKind,
+    pub collection: String,
+    /// The resource address for replace/delete; empty for create.
+    pub href: String,
+    /// A plain filename stem used only for create.
+    pub name: String,
+    pub etag: String,
+    /// The full resource for create/replace; absent for delete.
+    pub raw: Option<String>,
+    /// Event operations corresponding to this resource write.
+    pub ops: Vec<crate::remote::EventOp>,
+}
+
+/// How one CalDAV resource is to be changed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DavWriteKind {
+    #[default]
+    Create,
+    Replace,
+    Delete,
+}
+
+/// What a host is to send to a calendar server (`sync.davChanges`).
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct DavChanges {
+    pub account: Id,
+    pub email: String,
+    pub server: String,
+    pub generation: u64,
+    pub writes: Vec<DavWrite>,
+}
+
+/// What a host heard after sending changes to a calendar server.
+#[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+pub struct DavUploaded {
+    pub account: Id,
+    pub email: String,
+    pub server: String,
+    pub generation: u64,
+    pub uploaded: crate::remote::EventsUploaded,
+    pub problem: DavProblem,
+    pub wait: u64,
+    pub signed_in: Vec<String>,
+}
+
+impl std::fmt::Debug for DavChanges {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DavChanges").field("writes", &self.writes.len()).finish()
+    }
+}
+
+impl std::fmt::Debug for DavUploaded {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DavUploaded").field("outcomes", &self.uploaded.outcomes.len()).field("problem", &self.problem).finish()
+    }
+}
+
 impl std::fmt::Debug for DavDownload {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("DavDownload")
@@ -366,6 +431,12 @@ impl std::fmt::Debug for DavDownload {
             .field("changes", &self.collections.iter().map(|c| c.changes.len()).sum::<usize>())
             .field("problem", &self.problem)
             .finish()
+    }
+}
+
+impl std::fmt::Debug for DavWrite {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("DavWrite").field("kind", &self.kind).field("ops", &self.ops.len()).finish()
     }
 }
 

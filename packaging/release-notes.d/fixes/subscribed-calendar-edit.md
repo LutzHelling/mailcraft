@@ -1,0 +1,1 @@
+- Existing subscribed Internet Calendars can now be edited in File › Info: change the display name or feed address on the same host, while keeping events already downloaded until the new feed is fetched.

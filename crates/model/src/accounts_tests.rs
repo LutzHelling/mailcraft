@@ -594,12 +594,12 @@ fn a_calendar_is_kept_whichever_server_keeps_it() {
     assert_eq!(alone_with(AccountKind::Exchange, |a| a.ews = ews()), ["calendar", "contacts"]);
     assert!(alone_with(AccountKind::Exchange, |_| {}).is_empty(), "no server set");
     assert!(alone_with(AccountKind::Exchange, |a| a.ews = Some(EwsServer::default())).is_empty(), "a server that can't be used");
-    for kind in [AccountKind::Imap, AccountKind::Jmap, AccountKind::Exchange] {
+    for kind in [AccountKind::Local, AccountKind::Imap, AccountKind::Jmap, AccountKind::Exchange] {
         assert_eq!(alone_with(kind, |a| a.dav = calendar_server()), ["calendar"], "{kind:?}");
         assert!(alone_with(kind, |a| a.dav = contacts_server()).is_empty(), "{kind:?}: a contacts home has no calendar");
     }
     // Settings a file gives an account that may have none are never used.
-    for kind in [AccountKind::Local, AccountKind::Microsoft, AccountKind::Zimbra, AccountKind::Unknown] {
+    for kind in [AccountKind::Microsoft, AccountKind::Zimbra, AccountKind::Unknown] {
         assert!(alone_with(kind, |a| a.dav = calendar_server()).is_empty(), "{kind:?}");
     }
     // An account that signs in with Microsoft keeps it so, a calendar server or not.

@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: MailCraft contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! Calendars and Contacts (#209, D7): where an account's calendars and contacts are kept, the
-//! name they sign in with, and whether they have a password of their own, in File › Info.
+//! name they sign in with, and whether they have a password of their own, in File › Info and
+//! File › Options.
 //!
 //! The dialog collects what `account.davSet` takes and runs it; Stop using these servers runs
 //! `account.davOff`. Saving sends nothing itself: the DAV job reads the servers right after, on
@@ -42,8 +43,7 @@ pub struct DavSettings {
     pub(crate) username: String,
     /// The servers want a password of their own (not the account's mail password).
     pub(crate) separate: bool,
-    /// They always do, whatever the box says: the account's mail secret never goes to them
-    /// ([`mailcraft_model::Account::mail_secret_never_to_dav`]).
+    /// The box is required for accounts with no mail password or one that cannot be shared.
     pub(crate) forced: bool,
     /// The password for [`DavSettings::password_origin`], when the servers have their own.
     pub(crate) password: String,
@@ -133,7 +133,7 @@ impl DavSettings {
             username: server.map(|s| s.username.clone()).unwrap_or_default(),
             // (Another server than the account's own has another password, unless the owner says not.)
             separate: a.dav_own_password() || (server.is_none() && own_calendars_elsewhere(a).is_some()),
-            forced: a.mail_secret_never_to_dav(),
+            forced: a.kind == AccountKind::Local || a.mail_secret_never_to_dav(),
             password: String::new(),
             typed_for: None,
             shown: false,
@@ -450,6 +450,7 @@ impl DavSettings {
         if !app.dav_still_refused(self.account, app.dav.refused.get(&self.account).copied(), crate::now_ms()) {
             app.dav.shown.remove(&self.account);
         }
+        app.dav.messages.remove(&self.account);
         app.dav.trouble.remove(&self.account);
         app.dav_contacts_afresh(self.account);
         app.dav.next = 0.0;
@@ -460,7 +461,7 @@ impl DavSettings {
 /// What the preview does and doesn't do (#209).
 fn preview(app: &MailApp) -> &'static str {
     if app.session.dav_writes_on() {
-        return tl!("Preview: calendars are read-only for now.");
+        return tl!("Preview: calendar and contact changes are not all supported yet.");
     }
     tl!("Preview: calendars and contacts are read-only for now.")
 }
@@ -485,7 +486,7 @@ fn hint(ui: &mut Ui, t: &Tokens, text: &str) {
     ui.label(egui::RichText::new(text).color(t.text_dim).size(11.0));
 }
 
-/// What the account's last read of its calendar servers came to, in words; `None` before any did.
+/// What the account's last calendar sync came to, in words; `None` before any did.
 pub(crate) fn status(app: &MailApp, a: &Account) -> Option<String> {
     let server = a.dav.as_ref()?;
     // (A refused password that holds reads up first, whichever's it is: the owner can give another.)
@@ -505,6 +506,9 @@ pub(crate) fn status(app: &MailApp, a: &Account) -> Option<String> {
         })
     });
     let contacts_missing = contacts == Some(&DavProblem::NotCalendarServer);
+    if let Some(message) = app.dav_message(a.id) {
+        return Some(message.to_string());
+    }
     let said = match trouble {
         None if contacts_missing => {
             tl!("No contacts were found at the contacts address: it may not be the address books' folder. Check it in Change….")
@@ -581,8 +585,10 @@ pub fn show(ctx: &egui::Context, d: &mut DavSettings, app: &mut MailApp, t: &Tok
         }
         ui.add_enabled(!d.forced, egui::Checkbox::new(&mut d.separate, tl!("These servers have a password of their own")));
         if d.forced {
-            let exchange = app.session.mailbox.account(d.account).is_some_and(|a| a.kind == AccountKind::Exchange);
-            let why = if exchange {
+            let account = app.session.mailbox.account(d.account);
+            let why = if account.is_some_and(|a| a.kind == AccountKind::Local) {
+                tl!("This local account has no mail sign-in; calendar servers need their own password.")
+            } else if account.is_some_and(|a| a.kind == AccountKind::Exchange) {
                 tl!("An Exchange server account's password never goes to these servers: they need their own.")
             } else {
                 tl!("This account's sign-in never goes to these servers: they need a password of their own.")
@@ -700,9 +706,6 @@ pub fn show(ctx: &egui::Context, d: &mut DavSettings, app: &mut MailApp, t: &Tok
             }
             None => {}
         }
-        if let Some(line) = status(app, &account) {
-            hint(ui, t, &line);
-        }
         if !d.error.is_empty() {
             ui.label(egui::RichText::new(d.error.as_str()).color(t.red));
         }
@@ -775,10 +778,11 @@ pub(crate) fn own_calendars_elsewhere(a: &Account) -> Option<&'static str> {
     another_way.then(|| tl!("This isn't for the account's own calendars. Type the address of another server that keeps calendars for you."))
 }
 
-/// The account's line in File › Info: where its calendars and contacts are and how the last read
-/// went, with a way to set them up or change them. While the feature is off, only what is set up,
-/// with a way to stop using it: what was read before stays here and can't be changed.
-pub(crate) fn info_row(app: &mut MailApp, ui: &mut Ui, t: &Tokens, a: &Account) {
+/// The account's last calendar-server read, in File › Info.
+pub(crate) fn info_status_row(app: &mut MailApp, ui: &mut Ui, t: &Tokens, a: &Account) {
+    if !may_have(a) {
+        return;
+    }
     if !app.session.dav_enabled && a.dav.is_some() {
         ui.horizontal(|ui| {
             ui.add_space(36.0);
@@ -790,13 +794,26 @@ pub(crate) fn info_row(app: &mut MailApp, ui: &mut Ui, t: &Tokens, a: &Account) 
             }
         });
         ui.add_space(4.0);
+        return;
     }
+    if !app.session.dav_enabled {
+        return;
+    }
+    if let Some(status) = status(app, a) {
+        ui.horizontal(|ui| {
+            ui.add_space(36.0);
+            ui.label(egui::RichText::new(status).font(regular(11.5)).color(t.text_dim));
+        });
+        ui.add_space(4.0);
+    }
+}
+
+/// The account's calendar-server settings in File › Options.
+pub(crate) fn options_row(app: &mut MailApp, ui: &mut Ui, t: &Tokens, a: &Account) {
     if !app.session.dav_enabled || !may_have(a) {
         return;
     }
-    let status = status(app, a);
     ui.horizontal(|ui| {
-        ui.add_space(36.0);
         let (line, link) = match a.dav.as_ref() {
             None if own_calendars_elsewhere(a).is_some() => {
                 // (Its contacts too, but for one whose own server keeps them.)

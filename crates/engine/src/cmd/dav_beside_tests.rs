@@ -481,7 +481,6 @@ fn a_calendar_the_settings_no_longer_list_goes_with_them() {
         ("account.davOff", json!({})),
         ("account.davSet", json!({"username": "grace"})),
         ("account.davSet", json!({"calendarHomes": ["https://dav.example.org/other/"]})),
-        ("account.edit", json!({"kind": "local"})),
     ] {
         let (mut s, id) = session(AccountKind::Imap);
         s.mailbox.account_mut(id).unwrap().dav.as_mut().unwrap().collections.clear();
@@ -490,6 +489,10 @@ fn a_calendar_the_settings_no_longer_list_goes_with_them() {
         s.run(command, &with).unwrap();
         assert_eq!(of_dav(&s), (0, 0), "{command} {params}");
     }
+    let (mut s, id) = session(AccountKind::Imap);
+    s.mailbox.account_mut(id).unwrap().dav.as_mut().unwrap().collections.clear();
+    s.run("account.edit", &json!({"id": id, "kind": "local"})).unwrap();
+    assert_eq!(of_dav(&s), (1, 1), "a local calendar account may keep its standalone calendar server");
 }
 
 /// Whatever the settings (or a file) say of it, and whatever may be done with it: a calendar at an

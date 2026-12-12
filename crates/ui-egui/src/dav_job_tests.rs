@@ -93,7 +93,7 @@ fn a_job_is_started_with_the_homes_passwords_and_its_answer_is_taken_in_once() {
             signed_in: vec![HOME.into()],
             ..Default::default()
         };
-        send.send(DavDone { download }).unwrap();
+        send.send(DavDone { download, uploaded: None }).unwrap();
         receive
     }));
     a.dav_tick();
@@ -219,7 +219,7 @@ fn failing_job(a: &mut MailApp, problem: mailcraft_model::DavProblem) -> Arc<Mut
             refused: job.passwords.keys().cloned().collect(),
             ..Default::default()
         };
-        send.send(DavDone { download }).unwrap();
+        send.send(DavDone { download, uploaded: None }).unwrap();
         receive
     }));
     jobs
@@ -347,7 +347,7 @@ fn one_account_in_trouble_does_not_hold_up_another() {
             problem,
             ..Default::default()
         };
-        send.send(DavDone { download }).unwrap();
+        send.send(DavDone { download, uploaded: None }).unwrap();
         receive
     }));
     for _ in 0..4 {
@@ -377,7 +377,7 @@ fn what_is_held_is_the_password_that_was_sent_unless_the_owner_gave_another_sinc
                 signed_in: vec![HOME.into()],
                 ..Default::default()
             };
-            send.send(DavDone { download }).unwrap();
+            send.send(DavDone { download, uploaded: None }).unwrap();
             receive
         }));
         a.dav_tick();
@@ -551,6 +551,59 @@ fn r6_an_account_that_is_full_is_said_once_while_it_stays_so_and_neither_it_nor_
     assert!(run(&mut a, P::ServerErrors).is_empty(), "said once");
 }
 
+#[test]
+fn a_failed_event_upload_keeps_its_http_error_visible() {
+    let (mut a, id) = app(false);
+    a.passwords.insert(id, "mail".into());
+    a.services.dav = Some(Box::new(|job: DavJob| {
+        let account = job.ask.account;
+        let email = job.ask.email.clone();
+        let server = job.ask.server.clone();
+        let generation = job.ask.generation;
+        let download = DavDownload {
+            account,
+            email: email.clone(),
+            server: server.clone(),
+            generation,
+            problem: mailcraft_model::DavProblem::ServerErrors,
+            ..Default::default()
+        };
+        let uploaded = mailcraft_model::DavUploaded {
+            account,
+            email: email.clone(),
+            server,
+            generation,
+            uploaded: mailcraft_model::remote::EventsUploaded {
+                account,
+                email,
+                outcomes: vec![mailcraft_model::remote::EventOutcome {
+                    op: mailcraft_model::remote::EventOp {
+                        kind: mailcraft_model::remote::EventChangeKind::Update,
+                        remote: format!("{HOME}/cal/ada/work/a.ics"),
+                        ..Default::default()
+                    },
+                    result: mailcraft_model::remote::EventResult::Failed,
+                    status: 403,
+                    error: "the calendar server refused this change (HTTP 403)".into(),
+                    ..Default::default()
+                }],
+                ..Default::default()
+            },
+            problem: mailcraft_model::DavProblem::ServerErrors,
+            ..Default::default()
+        };
+        let (send, receive) = std::sync::mpsc::channel();
+        send.send(DavDone { download, uploaded: Some(uploaded) }).unwrap();
+        receive
+    }));
+
+    a.dav_tick();
+    a.dav_tick();
+
+    assert!(a.dav_message(id).is_some_and(|message| message.contains("HTTP 403")));
+    assert!(a.status_msg.as_ref().is_some_and(|(message, _)| message.contains("HTTP 403")), "the failure is shown in the status bar");
+}
+
 /// A job whose answer, `problem` and the origins that took their password, waits until the test
 /// lets it go; and the passwords each job was given.
 fn held_job(a: &mut MailApp, problem: mailcraft_model::DavProblem, took: &[&str]) -> (Jobs, std::sync::mpsc::Sender<()>) {
@@ -564,7 +617,7 @@ fn held_job(a: &mut MailApp, problem: mailcraft_model::DavProblem, took: &[&str]
     std::thread::spawn(move || {
         while wait.recv().is_ok() {
             for (send, download) in answers.lock().unwrap().drain(..) {
-                let _ = send.send(DavDone { download });
+                let _ = send.send(DavDone { download, uploaded: None });
             }
         }
     });
@@ -654,7 +707,7 @@ fn a_password_taken_and_then_refused_is_not_held() {
             refused: vec![HOME.into()],
             ..Default::default()
         };
-        send.send(DavDone { download }).unwrap();
+        send.send(DavDone { download, uploaded: None }).unwrap();
         receive
     }));
     a.dav_passwords.insert((id, HOME.into()), "once".into());
@@ -776,7 +829,7 @@ fn an_account_that_still_arrives_does_not_hurry_another() {
                 download.problem = DavProblem::Limits;
                 download.collections = vec![DavRead { href: collection, state: DavReadState::Read, changes: vec![change], ..Default::default() }];
             }
-            send.send(DavDone { download }).unwrap();
+            send.send(DavDone { download, uploaded: None }).unwrap();
             receive
         }));
         // (The first two turns are the two accounts' in their turn.)

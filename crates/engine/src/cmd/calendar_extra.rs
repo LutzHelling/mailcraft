@@ -120,6 +120,7 @@ fn copy(s: &mut Session, v: &Value) -> CmdResult {
         importance: source.importance,
         ..Default::default()
     };
+    remote::writable_in(s, calendar)?;
     let made = s.mailbox.add_event(copy)?;
     remote::note_created(s, made)?;
     // A copy is the selection, and it replaces whatever typed set stood before.

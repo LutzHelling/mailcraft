@@ -334,7 +334,7 @@ fn a_change_a_calendar_server_cannot_take_is_refused_before_anything_is_asked() 
         app.session.mailbox.event(planning).unwrap();
         (app.session.sel.event, app.session.sel.event_day) = (Some(planning), Some(day));
         let said = app.run(id, params.clone());
-        if app.dialog.take().is_some() || !said.as_ref().is_err_and(|why| why.contains("can't send changes to it yet")) {
+        if app.dialog.take().is_some() || !said.as_ref().is_err_and(|why| why.contains("only allows reading")) {
             wrong.push(format!("{id} {params}: {said:?}"));
         }
     }

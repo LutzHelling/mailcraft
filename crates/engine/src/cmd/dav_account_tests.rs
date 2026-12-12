@@ -126,7 +126,7 @@ fn what_cannot_be_used_is_refused_and_changes_nothing() {
 }
 
 #[test]
-fn only_an_account_with_a_server_of_its_own_may_have_one() {
+fn local_accounts_may_use_dav_while_accounts_with_another_calendar_owner_may_not() {
     let (mut s, imap) = session();
     let local = s.run("account.add", &json!({"email": "grace@example.org", "kind": "local"})).unwrap()["id"].as_u64().unwrap();
     let graph = s.run("account.add", &json!({"email": "linus@example.org", "kind": "microsoft"})).unwrap()["id"].as_u64().unwrap();
@@ -134,7 +134,9 @@ fn only_an_account_with_a_server_of_its_own_may_have_one() {
     let shared = s.mailbox.account(imap).unwrap().clone();
     let shared = mailcraft_model::Account { id: 77, email: "team@example.org".into(), shared_of: Some(imap), ..shared };
     s.mailbox.accounts.push(shared);
-    for id in [local, graph, 77] {
+    let local_settings = s.run("account.davSet", &json!({"id": local, "calendarHomes": ["https://dav.example.org/"]})).unwrap();
+    assert_eq!(local_settings["id"], local);
+    for id in [graph, 77] {
         let said = s.run("account.davSet", &json!({"id": id, "calendarHomes": ["https://dav.example.org/"]}));
         assert!(matches!(said, Err(CmdError::Failed(_))), "{id}: {said:?}");
         assert!(s.mailbox.account(id).unwrap().dav.is_none());
@@ -160,7 +162,9 @@ fn the_host_side_refuses_what_is_not_built_and_asks_what_is() {
     }
     // (Calendars down is built, D5; changes going up are D6.)
     assert!(s.run("sync.davRequest", &json!({"account": id})).is_ok());
-    for command in ["sync.davChanges", "sync.applyDavUploaded"] {
+    let changes = s.run("sync.davChanges", &json!({"account": id})).unwrap();
+    assert_eq!(changes["writes"], json!([]));
+    for command in ["sync.applyDavUploaded"] {
         let said = s.run(command, &json!({"account": id, "result": {}}));
         assert!(matches!(said, Err(CmdError::Failed(_))), "{command}: {said:?}");
     }
@@ -205,13 +209,13 @@ fn the_settings_survive_the_mailbox_file() {
 }
 
 #[test]
-fn an_account_that_only_lives_here_has_no_server_to_keep() {
+fn a_local_account_keeps_its_calendar_server_settings() {
     let (mut s, id) = session();
     set(&mut s, id);
     s.run("account.edit", &json!({"id": id, "incoming": null, "outgoing": null})).unwrap();
     let a = s.mailbox.account(id).unwrap();
     assert_eq!(a.kind, AccountKind::Local);
-    assert!(a.dav.is_none());
+    assert!(a.dav.is_some());
 }
 
 /// An Exchange server account's calendar servers always have a password of their own: its mail

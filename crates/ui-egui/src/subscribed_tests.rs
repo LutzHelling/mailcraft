@@ -7,6 +7,9 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex, mpsc};
 
+use egui::accesskit::Role;
+use egui::{Event, Modifiers, MouseWheelSource, MouseWheelUnit, TouchPhase};
+use egui_kittest::kittest::Queryable;
 use mailcraft_engine::Session;
 use mailcraft_model::Id;
 use mailcraft_model::subscription::SubscriptionOutcome;
@@ -42,7 +45,7 @@ impl SecretStore for Store {
 }
 
 /// What the fake host was asked: calendar, address, etag.
-type Asked = Arc<Mutex<Vec<(Id, String, String)>>>;
+type Asked = Arc<Mutex<Vec<(Id, String, String, String, String)>>>;
 type Answers = Arc<Mutex<VecDeque<SubscriptionOutcome>>>;
 
 fn window(store: Option<&Store>, remember: bool) -> (MailApp, Asked, Answers) {
@@ -53,7 +56,7 @@ fn window(store: Option<&Store>, remember: bool) -> (MailApp, Asked, Answers) {
     let (asked, answers): (Asked, Answers) = Default::default();
     let (log, queue) = (asked.clone(), answers.clone());
     app.services.subscription = Some(Box::new(move |job: SubscriptionJob| {
-        log.lock().unwrap().push((job.calendar, job.address.clone(), job.etag.clone()));
+        log.lock().unwrap().push((job.calendar, job.address.clone(), job.username.clone(), job.password.clone(), job.etag.clone()));
         let outcome = queue.lock().unwrap().pop_front().unwrap_or(SubscriptionOutcome::NotModified);
         let (tx, rx) = mpsc::channel();
         tx.send(SubscriptionDone { calendar: job.calendar, outcome }).unwrap();
@@ -89,9 +92,49 @@ fn subscribing_reads_the_file_at_once_with_the_address_the_owner_gave() {
     // Nothing was asked of the host by subscribing itself.
     assert!(asked.lock().unwrap().is_empty());
     looks(&mut app);
-    assert_eq!(asked.lock().unwrap().as_slice(), [(id, ADDRESS.to_string(), String::new())]);
+    assert_eq!(asked.lock().unwrap().as_slice(), [(id, ADDRESS.to_string(), String::new(), String::new(), String::new())]);
     assert_eq!(held(&app, id), 1);
     assert_eq!(app.session.mailbox.calendar(id).unwrap().subscription.as_ref().unwrap().etag, "\"v1\"");
+}
+
+#[test]
+fn an_existing_subscription_can_be_edited_from_file_info() {
+    let mut window = crate::people_view::testing::window("view.mail");
+    let id = window.state_mut().begin_subscribe(ADDRESS, "Club calendar").unwrap();
+    window.state_mut().execute("ui.backstage", json!({"value": true, "page": "info"})).unwrap();
+    window.run_steps(5);
+
+    window.input_mut().events.push(Event::PointerMoved(egui::pos2(700.0, 700.0)));
+    for _ in 0..12 {
+        window.input_mut().events.push(Event::MouseWheel {
+            unit: MouseWheelUnit::Point,
+            delta: egui::vec2(0.0, -1_200.0),
+            phase: TouchPhase::Move,
+            source: MouseWheelSource::Wheel,
+            modifiers: Modifiers::NONE,
+        });
+        window.run_steps(2);
+    }
+    window.run_steps(5);
+    window.get_by_role_and_label(Role::Button, tl!("Edit…")).scroll_to_me();
+    window.run_steps(10);
+    window.get_by_role_and_label(Role::Button, tl!("Edit…")).click();
+    window.run_steps(3);
+    assert!(window.state().subscribed.edits.contains_key(&id));
+
+    let address = "https://cal.example.org/private/new.ics";
+    let edit = window.state_mut().subscribed.edits.get_mut(&id).unwrap();
+    edit.name = "Lutz calendar".into();
+    edit.address = address.into();
+
+    window.get_by_role_and_label(Role::Button, tl!("Save changes")).scroll_to_me();
+    window.run_steps(10);
+    window.get_by_role_and_label(Role::Button, tl!("Save changes")).click();
+    window.run_steps(3);
+
+    assert_eq!(window.state().session.mailbox.calendar(id).unwrap().name, "Lutz calendar");
+    assert_eq!(window.state().subscription_address(id).as_deref(), Some(address));
+    assert!(!window.state().subscribed.edits.contains_key(&id));
 }
 
 #[test]
@@ -109,8 +152,74 @@ fn the_address_goes_to_the_credential_store_and_to_no_file_of_ours() {
     let settings = serde_json::to_string(&app.ui).unwrap();
     assert!(!settings.contains(SECRET) && settings.contains(&name), "{settings}");
     // Nor in what the job says of itself.
-    let job = SubscriptionJob { calendar: id, address: ADDRESS.into(), etag: String::new(), last_modified: String::new() };
+    let job = SubscriptionJob {
+        calendar: id,
+        address: ADDRESS.into(),
+        username: String::new(),
+        password: String::new(),
+        etag: String::new(),
+        last_modified: String::new(),
+    };
     assert!(!format!("{job:?}").contains(SECRET));
+}
+
+#[test]
+fn calendar_sign_in_is_kept_out_of_mailbox_settings_and_passed_to_the_host_job() {
+    const USERNAME: &str = " calendar-owner@example.test ";
+    const PASSWORD: &str = "fake-app-password-5729";
+    let store = Store::default();
+    let (mut app, asked, answers) = window(Some(&store), true);
+    answers.lock().unwrap().push_back(SubscriptionOutcome::NotModified);
+    let id = subscribe(&mut app);
+    app.save_subscription_credentials(id, USERNAME, PASSWORD).unwrap();
+    let name = app.session.mailbox.calendar(id).unwrap().subscription.as_ref().unwrap().secret_name(id);
+    let stored = store.get(&name).unwrap();
+    assert!(stored.contains(USERNAME) && stored.contains(PASSWORD));
+    assert!(!serde_json::to_string(&app.session.mailbox).unwrap().contains(PASSWORD));
+    let settings = serde_json::to_string(&app.ui).unwrap();
+    assert!(!settings.contains(USERNAME) && !settings.contains(PASSWORD));
+    looks(&mut app);
+    assert_eq!(asked.lock().unwrap().as_slice(), [(id, ADDRESS.to_string(), USERNAME.to_string(), PASSWORD.to_string(), String::new())]);
+    assert!(!format!("{:?}", app.subscribed.secrets.get(&id)).contains(PASSWORD));
+    let mailbox: mailcraft_model::Mailbox = serde_json::from_str(&serde_json::to_string(&app.session.mailbox).unwrap()).unwrap();
+    let (mut reopened, reopened_asked, _) = window(Some(&store), true);
+    reopened.session = Session::at(mailbox, NOW + 7_200, 0);
+    reopened.secret_cache.insert(name, stored);
+    reopened.keep_read_subscription_addresses();
+    assert_eq!(reopened.subscription_credentials(id), (USERNAME.to_string(), PASSWORD.to_string()));
+    looks(&mut reopened);
+    assert_eq!(reopened_asked.lock().unwrap()[0].2, USERNAME);
+    assert_eq!(reopened_asked.lock().unwrap()[0].3, PASSWORD);
+}
+
+#[test]
+fn calendar_sign_in_is_kept_in_memory_when_remembering_is_off() {
+    let store = Store::default();
+    let (mut app, asked, answers) = window(Some(&store), false);
+    answers.lock().unwrap().push_back(SubscriptionOutcome::NotModified);
+    let id = subscribe(&mut app);
+    app.save_subscription_credentials(id, "calendar-owner@example.test", "memory-only-test-5729").unwrap();
+    looks(&mut app);
+    assert!(store.kept.lock().unwrap().is_empty());
+    assert_eq!(asked.lock().unwrap()[0].2, "calendar-owner@example.test");
+    assert_eq!(asked.lock().unwrap()[0].3, "memory-only-test-5729");
+}
+
+#[test]
+fn invalid_calendar_sign_in_is_not_saved_or_sent() {
+    let store = Store::default();
+    let (mut app, asked, _) = window(Some(&store), true);
+    let id = subscribe(&mut app);
+    assert!(app.save_subscription_credentials(id, "bad:user", "password").is_err());
+    assert!(app.save_subscription_credentials(id, "user", "bad\r\nX-Injected: yes").is_err());
+    let kept = store.kept.lock().unwrap();
+    assert_eq!(kept.len(), 1);
+    assert!(kept.values().all(|value| value == ADDRESS), "only the subscription address is kept");
+    drop(kept);
+    looks(&mut app);
+    let asked = asked.lock().unwrap();
+    assert_eq!(asked.len(), 1);
+    assert!(asked[0].2.is_empty() && asked[0].3.is_empty(), "invalid sign-in details aren't sent");
 }
 
 #[test]
@@ -166,7 +275,7 @@ fn a_remembered_address_is_found_again_in_the_store_after_a_restart() {
     again.secret_cache.insert(name, store.get(&again.session.mailbox.calendar(id).unwrap().subscription.as_ref().unwrap().secret_name(id)).unwrap());
     assert!(!again.subscription_needs_address(id));
     looks(&mut again);
-    assert_eq!(asked.lock().unwrap().as_slice(), [(id, ADDRESS.to_string(), String::new())]);
+    assert_eq!(asked.lock().unwrap().as_slice(), [(id, ADDRESS.to_string(), String::new(), String::new(), String::new())]);
 }
 
 #[test]
@@ -186,7 +295,7 @@ fn a_calendar_is_looked_at_when_due_and_the_next_look_asks_with_the_marks() {
     app.subscribed.reset_clock();
     looks(&mut app);
     assert_eq!(asked.lock().unwrap().len(), 2);
-    assert_eq!(asked.lock().unwrap()[1], (id, ADDRESS.to_string(), "\"v1\"".to_string()));
+    assert_eq!(asked.lock().unwrap()[1], (id, ADDRESS.to_string(), String::new(), String::new(), "\"v1\"".to_string()));
 }
 
 #[test]
@@ -325,7 +434,7 @@ fn turning_remembering_off_keeps_the_addresses_already_read_for_the_session() {
     assert!(store.get(&name).is_none() && again.secret_cache.is_empty());
     assert!(!again.subscription_needs_address(id));
     looks(&mut again);
-    assert_eq!(asked_again.lock().unwrap().as_slice(), [(id, ADDRESS.to_string(), String::new())]);
+    assert_eq!(asked_again.lock().unwrap().as_slice(), [(id, ADDRESS.to_string(), String::new(), String::new(), String::new())]);
     assert_eq!(asked.lock().unwrap().len(), 1);
 }
 

@@ -5,12 +5,12 @@
 //!
 //! The engine makes the calendar and takes in what a look at the web brought; this is the part in
 //! between that has the address. The address of a subscribed calendar may hold a secret (the
-//! private addresses calendar services hand out have a token in the path), so it is kept as a
-//! password is: in the system's credential store when the owner lets MailCraft remember sign-ins
-//! (`MailApp::secret_cache` has what the background read of the store found), and in memory for
-//! the session otherwise. With neither, the calendar stays listed, with what it held, and File ›
-//! Info asks for its address again. It is never in the mailbox file, `ui.json`, a log line or a
-//! command's answer.
+//! private addresses calendar services hand out have a token in the path), and its optional Basic
+//! sign-in is secret too. Both are kept in the system's credential store when the owner lets
+//! MailCraft remember sign-ins (`MailApp::secret_cache` has what the background read of the store
+//! found), and in memory for the session otherwise. With neither, the calendar stays listed, with
+//! what it held, and File › Info asks for the missing details again. They are never in the mailbox
+//! file, `ui.json`, a log line or a command's answer.
 //!
 //! Nothing is fetched until the owner has subscribed (the dialog's Subscribe). Then every
 //! subscribed calendar is looked at when it is due: every hour by default, on Send/Receive
@@ -22,7 +22,7 @@ use std::collections::HashMap;
 use std::sync::mpsc::Receiver;
 
 use mailcraft_model::Id;
-use mailcraft_model::subscription::{Failure, SubscriptionAsk, SubscriptionOutcome, try_https};
+use mailcraft_model::subscription::{Failure, SubscriptionAsk, SubscriptionOutcome, check_address, try_https, valid_credentials};
 use serde_json::{Value, json};
 
 use crate::{MailApp, now_ms};
@@ -31,13 +31,23 @@ use crate::{MailApp, now_ms};
 /// often as the owner chose for the calendar, an hour unless said.
 const ASK_EVERY: f64 = 20_000.0;
 
-/// One calendar for the host to look at. The address is the owner's and may hold a secret: it is
-/// not in the `Debug` output.
+/// One calendar for the host to look at. Its address and sign-in are the owner's: none is in the
+/// `Debug` output.
 pub struct SubscriptionJob {
     pub calendar: Id,
     pub address: String,
+    pub username: String,
+    pub password: String,
     pub etag: String,
     pub last_modified: String,
+}
+
+pub(crate) struct SubscriptionEdit {
+    pub(crate) name: String,
+    pub(crate) address: String,
+    pub(crate) original_address: String,
+    pub(crate) shown: bool,
+    pub(crate) error: String,
 }
 
 impl std::fmt::Debug for SubscriptionJob {
@@ -56,9 +66,13 @@ pub struct SubscriptionDone {
 /// What the window keeps of subscribed calendars.
 #[derive(Default)]
 pub(crate) struct Subscribed {
-    /// The addresses of this session's subscriptions: what was typed, or typed again. (Those the
-    /// credential store holds are in `MailApp::secret_cache`.)
-    addresses: HashMap<Id, String>,
+    /// Addresses and sign-ins of this session's subscriptions, kept out of the mailbox and UI
+    /// settings. Remembered copies are held by the operating system's credential store.
+    secrets: HashMap<Id, SubscriptionSecret>,
+    /// Unsubmitted fields in File › Info.
+    pub(crate) credential_edits: HashMap<Id, SubscriptionCredentialEdit>,
+    /// Unsubmitted changes to a subscription's display name and private address.
+    pub(crate) edits: HashMap<Id, SubscriptionEdit>,
     /// The look in flight: the calendar, the mailbox it was for ([`mailcraft_engine::Session::openings`])
     /// and the answer to come.
     job: Option<(Id, u64, Receiver<SubscriptionDone>)>,
@@ -71,6 +85,57 @@ pub(crate) struct Subscribed {
     pub(crate) again: Option<(Id, String, String)>,
 }
 
+#[derive(Clone, Default)]
+struct SubscriptionSecret {
+    address: String,
+    username: String,
+    password: String,
+}
+
+impl std::fmt::Debug for SubscriptionSecret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("SubscriptionSecret(<redacted>)")
+    }
+}
+
+#[derive(Default)]
+pub(crate) struct SubscriptionCredentialEdit {
+    pub(crate) username: String,
+    pub(crate) password: String,
+    pub(crate) shown: bool,
+    pub(crate) error: String,
+}
+
+fn encode_secret(secret: &SubscriptionSecret) -> String {
+    if secret.username.is_empty() && secret.password.is_empty() {
+        return secret.address.clone();
+    }
+    serde_json::json!({
+        "kind": "mailcraft.calendar-subscription",
+        "address": secret.address,
+        "username": secret.username,
+        "password": secret.password
+    })
+    .to_string()
+}
+
+fn decode_secret(value: &str) -> Option<SubscriptionSecret> {
+    if let Ok(record) = serde_json::from_str::<Value>(value)
+        && record.get("kind").and_then(Value::as_str) == Some("mailcraft.calendar-subscription")
+    {
+        let secret = SubscriptionSecret {
+            address: record.get("address")?.as_str()?.to_string(),
+            username: record.get("username").and_then(Value::as_str).unwrap_or_default().to_string(),
+            password: record.get("password").and_then(Value::as_str).unwrap_or_default().to_string(),
+        };
+        check_address(&secret.address).ok()?;
+        return valid_credentials(&secret.username, &secret.password).then_some(secret);
+    }
+    // Earlier MailCraft versions kept only the address in the credential store.
+    check_address(value).ok()?;
+    Some(SubscriptionSecret { address: value.to_string(), ..Default::default() })
+}
+
 impl Subscribed {
     /// The engine is asked again at the next frame, not in twenty seconds (tests).
     #[cfg(test)]
@@ -80,74 +145,133 @@ impl Subscribed {
 
     /// Let go of every address held in memory (Remove MailCraft's Data).
     pub(crate) fn forget_addresses(&mut self) {
-        self.addresses.clear();
+        self.secrets.clear();
+        self.credential_edits.clear();
+        self.edits.clear();
         self.again = None;
     }
 
     /// No address is held in memory (tests).
     #[cfg(test)]
     pub(crate) fn addresses_are_empty(&self) -> bool {
-        self.addresses.is_empty()
+        self.secrets.is_empty()
     }
 }
 
 impl MailApp {
     /// The address of the subscribed calendar `id`, when this session has it: typed in, or
     /// remembered by the operating system and read from it.
-    fn subscribed_address(&self, id: Id) -> Option<String> {
-        if let Some(address) = self.subscribed.addresses.get(&id) {
-            return Some(address.clone());
-        }
-        if !self.ui.remember_sign_in || self.unconfirmed {
-            return None;
-        }
-        let name = self.session.mailbox.calendar(id)?.subscription.as_ref()?.secret_name(id);
-        self.secret_cache.get(&name).cloned()
+    fn subscribed_secret(&self, id: Id) -> Option<SubscriptionSecret> {
+        let subscription = self.session.mailbox.calendar(id)?.subscription.as_ref()?;
+        let secret = self.subscribed.secrets.get(&id).cloned().or_else(|| {
+            if !self.ui.remember_sign_in || self.unconfirmed || self.data_removed {
+                return None;
+            }
+
+            let name = subscription.secret_name(id);
+            self.secret_cache.get(&name).and_then(|value| decode_secret(value))
+        })?;
+        let checked = check_address(&secret.address).ok()?;
+        checked.host.eq_ignore_ascii_case(&subscription.host).then_some(secret)
+    }
+
+    pub(crate) fn subscription_address(&self, id: Id) -> Option<String> {
+        self.subscribed_secret(id).map(|secret| secret.address)
+    }
+
+    pub(crate) fn subscription_credentials(&self, id: Id) -> (String, String) {
+        self.subscribed_secret(id).map_or_else(|| (String::new(), String::new()), |secret| (secret.username, secret.password))
     }
 
     /// Move the addresses the store gave this session into memory (before the cache is cleared).
     pub(crate) fn keep_read_subscription_addresses(&mut self) {
         for c in &self.session.mailbox.calendars {
-            let Some(name) = c.subscription.as_ref().map(|sub| sub.secret_name(c.id)) else { continue };
-            if let Some(address) = self.secret_cache.get(&name) {
-                self.subscribed.addresses.entry(c.id).or_insert_with(|| address.clone());
+            let Some(sub) = c.subscription.as_ref() else { continue };
+            let name = sub.secret_name(c.id);
+            if let Some(secret) = self.secret_cache.get(&name).and_then(|value| decode_secret(value)) {
+                let same_host = check_address(&secret.address).is_ok_and(|address| address.host.eq_ignore_ascii_case(&sub.host));
+                if same_host {
+                    self.subscribed.secrets.entry(c.id).or_insert(secret);
+                }
             }
         }
     }
 
     /// Whether the subscribed calendar `id` has to be given its address again (File › Info).
     pub(crate) fn subscription_needs_address(&self, id: Id) -> bool {
-        self.subscribed_address(id).is_none()
+        self.subscription_address(id).is_none()
     }
 
     /// Keep the address of calendar `id`: in memory for the session, and in the credential store
     /// when the owner lets sign-ins be remembered. Under a name that holds the host (the
     /// subscription's own), so that it is never given to another host.
     fn keep_subscription_address(&mut self, id: Id, address: &str) {
-        let Some(name) = self.session.mailbox.calendar(id).and_then(|c| c.subscription.as_ref()).map(|sub| sub.secret_name(id)) else { return };
-        self.subscribed.addresses.insert(id, address.to_string());
+        let Some(subscription) = self.session.mailbox.calendar(id).and_then(|c| c.subscription.as_ref()) else { return };
+        if !check_address(address).is_ok_and(|address| address.host.eq_ignore_ascii_case(&subscription.host)) {
+            return;
+        }
+        let name = subscription.secret_name(id);
+        let mut secret = self.subscribed_secret(id).unwrap_or_default();
+        secret.address = address.trim().to_string();
+        self.subscribed.secrets.insert(id, secret.clone());
         if !self.ui.remember_sign_in || self.data_removed || self.unconfirmed {
             return;
         }
         let Some(store) = &self.services.secrets else { return };
-        match store.set(&name, address) {
+        match store.set(&name, &encode_secret(&secret)) {
             Ok(()) => {
-                self.secret_cache.insert(name.clone(), address.to_string());
+                self.secret_cache.insert(name.clone(), encode_secret(&secret));
                 self.index_secret_key(name);
             }
             Err(_) => {
-                // (A store's error can echo what it was given: nothing of it is shown or logged.)
-                log::warn!("couldn't keep a calendar's address in the operating system's credential store");
-                store.delete(&name);
-                self.secret_cache.remove(&name);
+                log::warn!("couldn't keep a calendar's address and sign-in in the operating system's credential store");
+                self.status(tl!("MailCraft couldn't save this calendar's address and sign-in in the system's credential store. It is available for this session only.").to_string());
             }
         }
+    }
+
+    pub(crate) fn save_subscription_credentials(&mut self, id: Id, username: &str, password: &str) -> Result<(), String> {
+        if !valid_credentials(username, password) {
+            return Err(tl!("Enter both a user name and password. User names cannot contain a colon or control characters.").to_string());
+        }
+        let mut secret =
+            self.subscribed_secret(id).ok_or_else(|| tl!("Enter this calendar's address again before saving its sign-in.").to_string())?;
+        secret.username = username.to_string();
+        secret.password = password.to_string();
+        if !valid_credentials(&secret.username, &secret.password) {
+            return Err(tl!("Enter both a user name and password. User names cannot contain a colon or control characters.").to_string());
+        }
+        let subscription = self
+            .session
+            .mailbox
+            .calendar(id)
+            .and_then(|calendar| calendar.subscription.as_ref())
+            .ok_or_else(|| tl!("That calendar is no longer subscribed.").to_string())?;
+        let name = subscription.secret_name(id);
+        let encoded = encode_secret(&secret);
+        if self.ui.remember_sign_in && !self.data_removed && !self.unconfirmed {
+            if let Some(store) = &self.services.secrets {
+                store.set(&name, &encoded).map_err(|_| tl!("MailCraft couldn't save this sign-in in the system's credential store.").to_string())?;
+                self.secret_cache.insert(name.clone(), encoded);
+                self.index_secret_key(name);
+            } else {
+                self.status(tl!("MailCraft couldn't save this calendar's address and sign-in in the system's credential store. It is available for this session only.").to_string());
+            }
+        }
+        self.subscribed.secrets.insert(id, secret);
+        if self.execute("calendar.refreshSubscribed", serde_json::json!({"id": id})).is_err() {
+            return Err(tl!("The sign-in was saved, but MailCraft couldn't queue a calendar update.").to_string());
+        }
+        self.subscribed.next_ask = 0.0;
+        Ok(())
     }
 
     /// Forget the address of a calendar that goes: memory, the store's entry, and its name in the
     /// settings.
     fn forget_subscription_address(&mut self, id: Id, name: &str) {
-        self.subscribed.addresses.remove(&id);
+        self.subscribed.secrets.remove(&id);
+        self.subscribed.credential_edits.remove(&id);
+        self.subscribed.edits.remove(&id);
         if self.subscribed.again.as_ref().is_some_and(|(again, ..)| *again == id) {
             self.subscribed.again = None;
         }
@@ -183,6 +307,11 @@ impl MailApp {
                     self.keep_subscription_address(id, address.trim());
                     self.subscribed.again = None;
                     self.subscribed.next_ask = 0.0;
+                }
+                if let Some(id) = done.get("id").and_then(Value::as_u64)
+                    && (params.get("address").is_some() || params.get("name").is_some())
+                {
+                    self.subscribed.edits.remove(&id);
                 }
             }
             "calendar.unsubscribe" => {
@@ -253,11 +382,18 @@ impl MailApp {
         let requests: Vec<SubscriptionAsk> = asked.get("requests").and_then(|r| serde_json::from_value(r.clone()).ok()).unwrap_or_default();
         // The first that has its address; the rest are asked about again (those that haven't it
         // wait for the owner, in File › Info).
-        let Some((ask, address)) = requests.into_iter().find_map(|ask| self.subscribed_address(ask.calendar).map(|address| (ask, address))) else {
+        let Some((ask, secret)) = requests.into_iter().find_map(|ask| self.subscribed_secret(ask.calendar).map(|secret| (ask, secret))) else {
             return;
         };
         let Some(start) = &self.services.subscription else { return };
-        let receive = start(SubscriptionJob { calendar: ask.calendar, address, etag: ask.etag, last_modified: ask.last_modified });
+        let receive = start(SubscriptionJob {
+            calendar: ask.calendar,
+            address: secret.address,
+            username: secret.username,
+            password: secret.password,
+            etag: ask.etag,
+            last_modified: ask.last_modified,
+        });
         self.subscribed.job = Some((ask.calendar, opening, receive));
         // (Another look right after, if more are due.)
         self.subscribed.next_ask = now + 1_000.0;
@@ -304,3 +440,7 @@ pub(crate) fn interval_words(minutes: u32) -> String {
         m => tln!(m / 60, "Every {n} hour", "Every {n} hours"),
     }
 }
+
+#[cfg(test)]
+#[path = "subscribed_tests.rs"]
+mod tests;

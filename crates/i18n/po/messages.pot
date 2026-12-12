@@ -477,6 +477,11 @@ msgstr ""
 msgid "A calendar that only shows when people are busy has nothing that can be deleted."
 msgstr ""
 
+#. what a command says
+#: crates/engine/src/cmd/calendar_subscribed.rs
+msgid "A calendar with this name already exists."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 msgid "A certificate or key to sign with is chosen"
@@ -818,7 +823,7 @@ msgid "ACCOUNTS ON THIS COMPUTER"
 msgstr ""
 
 #. date and time, interface
-#: crates/i18n/src/date.rs crates/ui-egui/src/calendar_view.rs
+#: crates/i18n/src/date.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/forms.rs
 msgid "AM"
 msgstr ""
 
@@ -1865,7 +1870,7 @@ msgstr ""
 
 #. command label
 #: crates/engine/src/cmd/dav_sync.rs
-msgid "Apply Uploaded Calendar and Contacts Changes"
+msgid "Apply Uploaded CalDAV Event Changes"
 msgstr ""
 
 #. interface, ribbon, ribbon location
@@ -2639,6 +2644,31 @@ msgstr ""
 msgid "By mail"
 msgstr ""
 
+#. command label
+#: crates/ui-egui/src/lib.rs
+msgid "CalDAV Calendar Sync"
+msgstr ""
+
+#. command label
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "CalDAV Event Changes to Send"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "CalDAV calendar sync"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "CalDAV event responses and single-occurrence changes are not supported yet"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "CalDAV event responses are not supported yet"
+msgstr ""
+
 #. android, command label, interface, name, ribbon, ribbon location, what a command says
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Navigation.kt crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/selection.rs crates/engine/src/cmd/calendar/share.rs crates/engine/src/cmd/calendar_settings.rs crates/engine/src/cmd/view.rs crates/engine/src/session.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/printing.rs crates/ui-egui/src/reading/invitation.rs crates/ui-egui/src/ribbon.rs
 msgid "Calendar"
@@ -2669,9 +2699,9 @@ msgstr ""
 msgid "Calendar Server Password"
 msgstr ""
 
-#. command label
-#: crates/engine/src/cmd/dav_sync.rs
-msgid "Calendar and Contacts Changes to Send"
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Calendar address"
 msgstr ""
 
 #. command label
@@ -2690,12 +2720,22 @@ msgid "Calendar and contacts need your permission: File › Info › Connect cal
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/dav_job.rs
+msgid "Calendar changes could not be prepared for sending."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Calendar name"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/dav_settings.rs
 msgid "Calendars"
 msgstr ""
 
 #. interface
-#: crates/ui-egui/src/dav_settings.rs
+#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs
 msgid "Calendars and Contacts"
 msgstr ""
 
@@ -2810,7 +2850,7 @@ msgid "Can't sign"
 msgstr ""
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MovePerson.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PersonEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/help.rs crates/ui-egui/src/chrome.rs crates/ui-egui/src/close_to_tray.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/encryption.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/gnome_accounts.rs crates/ui-egui/src/import_pst.rs crates/ui-egui/src/import_tree.rs crates/ui-egui/src/meeting_dialogs.rs crates/ui-egui/src/printing.rs crates/ui-egui/src/report_problem.rs crates/ui-egui/src/security.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MovePerson.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PersonEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/help.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/chrome.rs crates/ui-egui/src/close_to_tray.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/encryption.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/gnome_accounts.rs crates/ui-egui/src/import_pst.rs crates/ui-egui/src/import_tree.rs crates/ui-egui/src/meeting_dialogs.rs crates/ui-egui/src/printing.rs crates/ui-egui/src/report_problem.rs crates/ui-egui/src/security.rs
 msgid "Cancel"
 msgstr ""
 
@@ -3106,11 +3146,6 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/signatures.rs
 msgid "Changed: saved when you choose another signature or leave this page."
-msgstr ""
-
-#. what a command says
-#: crates/engine/src/cmd/dav_sync.rs
-msgid "Changes to calendars and contacts on a server are not sent yet in this version."
 msgstr ""
 
 #. interface
@@ -5267,6 +5302,11 @@ msgid "Editing"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Edit…"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
 msgid "Either button writes to {name}: your answer, and the time you propose."
 msgstr ""
@@ -5427,6 +5467,21 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/send_later.rs
 msgid "Enter a date and a time."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "Enter both a user name and password. User names cannot contain a colon or control characters."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Enter the calendar address again before saving its sign-in."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "Enter this calendar's address again before saving its sign-in."
 msgstr ""
 
 #. ribbon
@@ -8759,6 +8814,16 @@ msgstr ""
 msgid "MailCraft couldn't open your browser for Microsoft's approval page. Copy the message instead: the link in it opens the same page."
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "MailCraft couldn't save this calendar's address and sign-in in the system's credential store. It is available for this session only."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "MailCraft couldn't save this sign-in in the system's credential store."
+msgstr ""
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
 msgid "MailCraft couldn't save your latest changes yet. It will try again; if the app closes first they may be lost."
@@ -10242,7 +10307,7 @@ msgid "Newest on top"
 msgstr ""
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/forms.rs crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
 msgid "Next"
 msgstr ""
 
@@ -11319,6 +11384,11 @@ msgid "Off"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Off by default. Configure each account's calendar server here. Event changes are sent to calendars whose servers allow writing."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/reading/remote.rs
 msgid "Off: pictures are kept in memory only, and downloaded again when next needed, so their server may see more openings."
 msgstr ""
@@ -12163,7 +12233,7 @@ msgid "PLAIN needs a user name and password without NUL characters"
 msgstr ""
 
 #. date and time, interface
-#: crates/i18n/src/date.rs crates/ui-egui/src/calendar_view.rs
+#: crates/i18n/src/date.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/forms.rs
 msgid "PM"
 msgstr ""
 
@@ -12248,7 +12318,7 @@ msgid "Part of your mailbox is damaged"
 msgstr ""
 
 #. interface
-#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/dav_settings.rs
+#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs
 msgid "Password"
 msgstr ""
 
@@ -12588,7 +12658,7 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
-msgid "Preview: calendars and contacts are read-only for now."
+msgid "Preview: calendar and contact changes are not all supported yet."
 msgstr ""
 
 #. interface
@@ -12597,7 +12667,7 @@ msgid "Preview: calendars are read-only for now."
 msgstr ""
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/forms.rs crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
 msgid "Previous"
 msgstr ""
 
@@ -12856,6 +12926,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/signatures.rs
 msgid "Read again for each new message. If unavailable, the usual signature is used."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Read calendars from CalDAV servers"
 msgstr ""
 
 #. interface
@@ -14031,6 +14106,11 @@ msgid "Save as iCalendar…"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Save changes"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/dav_settings.rs
 msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
 msgstr ""
@@ -14068,6 +14148,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/backstage.rs
 msgid "Save out"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Save sign-in"
 msgstr ""
 
 #. ribbon
@@ -14893,6 +14978,11 @@ msgstr ""
 msgid "Sent as written, without anything that runs or tracks. Up to 32 embedded PNG, JPEG, GIF or WebP pictures are included; additional or unsupported pictures are omitted. Recipients' programs decide whether to load pictures from the web. Editing the signature as text sends a simpler copy instead."
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Sent only over HTTPS to this calendar's server. If your provider requires an app password, use it here."
+msgstr ""
+
 #. name
 #: crates/ui-egui/src/forms.rs
 msgid "Sent only to me"
@@ -15623,6 +15713,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/digital_signatures.rs
 msgid "Sign with"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Sign-in"
 msgstr ""
 
 #. interface
@@ -16585,6 +16680,11 @@ msgstr ""
 msgid "That calendar is kept by an account's server already."
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "That calendar is no longer subscribed."
+msgstr ""
+
 #. what a command says
 #: crates/engine/src/cmd/calendar_subscribed.rs
 msgid "That calendar isn't a subscribed one."
@@ -16751,6 +16851,11 @@ msgid "The .pst file has {what} to import; nothing was imported"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/dav_job.rs
+msgid "The CalDAV server didn't accept an event change: {error}"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 msgid "The DNS records of {domain} name {hosts} as its mail server, which isn't in your address's own domain."
 msgstr ""
@@ -16898,6 +17003,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/check_names.rs
 msgid "The address list has more people of that name than it shows: type more of it to find one not listed."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "The address may contain a private token and is kept out of mailbox files."
 msgstr ""
 
 #. interface
@@ -18462,6 +18572,11 @@ msgid "The sign-in was declined."
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "The sign-in was saved, but MailCraft couldn't queue a calendar update."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/files.rs
 msgid "The signature changed while the signature file picker was open."
 msgstr ""
@@ -19380,6 +19495,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/reading/unsubscribe.rs
 msgid "This list's page isn't one that can be opened."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "This local account has no mail sign-in; calendar servers need their own password."
 msgstr ""
 
 #. interface
@@ -20511,7 +20631,7 @@ msgid "Use {address}"
 msgstr ""
 
 #. interface
-#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs crates/ui-egui/src/dav_settings.rs
+#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs
 msgid "User name"
 msgstr ""
 
@@ -21649,6 +21769,26 @@ msgid "a Zimbra account's server, address and user name can't be changed once it
 msgstr ""
 
 #. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "a calendar event is missing its original version"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "a calendar event is missing its safe resource address or ETag"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "a calendar event to create is no longer here"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "a calendar event to update is no longer here"
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs
 msgid "a calendar named \"{name}\" already exists"
 msgstr ""
@@ -22023,6 +22163,11 @@ msgstr ""
 msgid "an online archive stays under its mailbox: move that account"
 msgstr ""
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "an updated calendar resource no longer contains its event"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/forms.rs
 msgid "and"
@@ -22217,6 +22362,11 @@ msgstr ""
 msgid "each Bcc recipient gets a message of their own"
 msgstr ""
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "editing existing CalDAV events is unavailable in this build"
+msgstr ""
+
 #. why a mail server couldn't be used
 #: crates/net/src/lib.rs crates/net/src/sync.rs crates/proto/src/imap/password.rs
 msgid "enter a password to sign in"
@@ -22235,6 +22385,11 @@ msgstr ""
 #. why a mail server couldn't be used
 #: crates/net/src/oauth/discovery.rs
 msgid "enter your identity provider's address (its issuer)"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "events in one CalDAV resource have inconsistent ETags"
 msgstr ""
 
 #. interface
@@ -22826,6 +22981,11 @@ msgid "no account keeps a window of mail on this computer"
 msgstr ""
 
 #. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "no account with a calendar server"
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
 msgid "no account with id {account}"
 msgstr ""
@@ -23300,6 +23460,11 @@ msgstr ""
 msgid "save the mailbox to a file first: the switch keeps a copy of it beside that file"
 msgstr ""
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "save this mailbox before editing events from a CalDAV server"
+msgstr ""
+
 #. why a command can't run
 #: crates/engine/src/cmd/view.rs
 msgid "select a collapsed group first"
@@ -23600,6 +23765,16 @@ msgid "the .pst file's reader stopped before it was done"
 msgstr ""
 
 #. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the CalDAV calendar is no longer configured"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the CalDAV server does not allow changes to this calendar"
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/ews_mail.rs
 msgid "the Inbox of this account hasn't been read yet"
 msgstr ""
@@ -23737,6 +23912,11 @@ msgstr ""
 #. what a command says
 #: crates/engine/src/cmd/calendar/meeting.rs
 msgid "the calendar is gone"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the calendar server settings changed while the upload was in progress"
 msgstr ""
 
 #. what a command says
@@ -24212,6 +24392,11 @@ msgstr ""
 #. what a command says
 #: crates/engine/src/cmd/account.rs
 msgid "the online archive has changes that haven't reached the server yet: Send/Receive first, then say it is kept in Exchange Online"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the original calendar resource is unavailable; synchronize it again before editing"
 msgstr ""
 
 #. what a command says
@@ -25201,6 +25386,11 @@ msgstr ""
 #. why a mail server couldn't be used
 #: crates/proto/src/lib.rs
 msgid "unexpected server response: {reason}"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "unsupported operation in a CalDAV resource"
 msgstr ""
 
 #. what a command says

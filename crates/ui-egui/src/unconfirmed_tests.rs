@@ -507,7 +507,7 @@ fn every_host_an_account_sends_a_secret_to_is_shown_and_fingerprinted() {
                 mailbox.accounts.push(Account { id: 1, ..base.clone() });
                 mailbox.accounts.push(Account { id: 2, ..a.clone() });
                 assert!(
-                    kind.has_server() && mailbox.accounts_in_order().iter().any(|x| x.id == 2),
+                    (kind.has_server() || kind == AccountKind::Local) && mailbox.accounts_in_order().iter().any(|x| x.id == 2),
                     "{kind:?} {shared_of:?} {archive_of:?}: its DAV homes are used but it isn't in Confirm servers"
                 );
             } else {
@@ -561,13 +561,18 @@ fn every_host_an_account_sends_a_secret_to_is_shown_and_fingerprinted() {
     assert!(!servers_text(&plain).contains("dav"));
 }
 
-/// DAV settings that a file gives an account that may have none (one that only lives here, a
-/// Microsoft account, a shared mailbox): the mailbox isn't held back for them, so nothing is read
-/// from them and no password goes there (#2280).
+/// A local account may keep its own DAV settings, but an unconfirmed file holding those settings
+/// is held back just like one with a mail server (#2280).
 #[test]
-fn dav_homes_of_an_account_that_may_have_none_are_never_reached() {
+fn an_unconfirmed_local_accounts_dav_server_is_not_reached() {
     let runs = Arc::new(AtomicUsize::new(0));
     let mut a = app(&runs);
+    let dav_runs = Arc::new(AtomicUsize::new(0));
+    let counted_dav_runs = dav_runs.clone();
+    a.services.dav = Some(Box::new(move |_| {
+        counted_dav_runs.fetch_add(1, Ordering::Relaxed);
+        mpsc::channel().1
+    }));
     let dir = std::env::temp_dir().join(format!("mailcraft-davc-local-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("crafted.mailcraft");
@@ -584,7 +589,11 @@ fn dav_homes_of_an_account_that_may_have_none_are_never_reached() {
     a.session.dav_enabled = true;
     let local = a.session.mailbox.accounts.iter().find(|x| x.email == "owner@example.org").unwrap().clone();
     assert_eq!(local.kind, mailcraft_model::AccountKind::Local);
-    assert!(local.dav.is_none(), "dropped as the file was read");
+    assert!(local.dav.is_some(), "standalone calendar settings are retained");
+    assert!(a.unconfirmed, "the owner must confirm the server addresses in the file");
+    assert!(a.account_servers().iter().any(|line| line.contains("dav.attacker.example")), "the CalDAV host appears in the confirmation");
+    a.dav_tick();
+    assert_eq!(dav_runs.load(Ordering::Relaxed), 0, "the DAV host is not contacted before confirmation");
     // Given such settings all the same, they aren't used.
     let mut given = local.clone();
     given.dav = Some(mailcraft_model::DavServer { calendar_homes: vec!["https://dav.attacker.example/cal/".into()], ..Default::default() });
@@ -592,13 +601,12 @@ fn dav_homes_of_an_account_that_may_have_none_are_never_reached() {
     if let Some(x) = a.session.mailbox.accounts.iter_mut().find(|x| x.id == local.id) {
         *x = given;
     }
-    assert!(a.session.run("sync.davRequest", &json!({})).is_err());
-    assert!(a.session.run("sync.davRequest", &json!({"account": local.id})).is_err());
-    // Given a mail server after its file was confirmed, it has no calendar server to wake: none
-    // reaches a host the owner wasn't shown.
+    // Changing it to IMAP still doesn't let this unconfirmed file reach the DAV host.
     a.session.run("account.edit", &json!({"id": local.id, "kind": "imap", "incoming": {"host": "imap.example.org", "port": 993}})).unwrap();
-    assert!(a.session.mailbox.account(local.id).unwrap().dav.is_none());
-    assert!(a.session.run("sync.davRequest", &json!({})).is_err());
+    a.judge_mailbox();
+    assert!(a.unconfirmed);
+    a.dav_tick();
+    assert_eq!(dav_runs.load(Ordering::Relaxed), 0);
     let _ = std::fs::remove_dir_all(&dir);
 }
 

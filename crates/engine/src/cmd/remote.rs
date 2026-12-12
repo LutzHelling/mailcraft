@@ -908,9 +908,9 @@ pub(crate) fn writable(mailbox: &Mailbox, calendar: Id) -> Result<(), CmdError> 
             }
         }
         // A calendar on a calendar server (#209): read down, whatever rights the server gave,
-        // because this version sends nothing up. The owner's rights are not the reason.
+        // unless its owner may write. The owner's rights are not the reason.
         Some(c) if !c.can_edit() && from_dav(mailbox, c) => {
-            Err(failed!("The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet.", name = c.name))
+            Err(failed!("The calendar \"{name}\" is on a calendar server that only allows reading.", name = c.name))
         }
         // A JMAP account's calendar (#1072): read down, and this version sends nothing up.
         Some(c) if !c.can_edit() && keeper(mailbox, &c.origin).is_some_and(|a| a.kind == mailcraft_model::AccountKind::Jmap) => {
@@ -923,8 +923,19 @@ pub(crate) fn writable(mailbox: &Mailbox, calendar: Id) -> Result<(), CmdError> 
                 Err(failed!("The calendar \"{name}\" can only be read: its owner hasn't let this account change it.", name = c.name))
             }
         }
+
         _ => Ok(()),
     }
+}
+
+/// Whether a calendar may be changed in this session. Calendar-server writes are a separate
+/// opt-in from reading their calendars.
+pub(crate) fn writable_in(s: &Session, calendar: Id) -> Result<(), CmdError> {
+    writable(&s.mailbox, calendar)?;
+    if !s.dav_writes_on() && s.mailbox.calendar(calendar).is_some_and(|c| from_dav(&s.mailbox, c)) {
+        return Err(failed!("Changes to the calendar server are switched off."));
+    }
+    Ok(())
 }
 
 /// An event was made in (or put into) a calendar that a server keeps: it is that server's from
@@ -1411,6 +1422,14 @@ pub fn events_waiting(s: &Session, account: Id) -> EventsWaiting {
 /// the changes that are due, oldest first, [`MAX_EVENT_OPS`] at most. Times go as instants, in
 /// the session's zone ([`server_time`]).
 pub fn event_upload(s: &Session, account: Id) -> Result<EventsUpload, CmdError> {
+    event_upload_for(s, account, false)
+}
+
+pub(crate) fn dav_event_upload(s: &Session, account: Id) -> Result<EventsUpload, CmdError> {
+    event_upload_for(s, account, true)
+}
+
+fn event_upload_for(s: &Session, account: Id, include_dav: bool) -> Result<EventsUpload, CmdError> {
     let owner = s.mailbox.account(account).ok_or_else(|| failed!("no account with id {id}", id = account))?;
     let (offset_at, now) = (offset_of(s), s.now());
     let mailbox = &s.mailbox;
@@ -1420,7 +1439,7 @@ pub fn event_upload(s: &Session, account: Id) -> Result<EventsUpload, CmdError> 
         .event_changes
         .iter()
         .filter(|change| change.account == account && change.retry_at <= now && holds(mailbox, change, &here) && !lacks_rights(mailbox, change))
-        .filter(|change| !about_dav(mailbox, change))
+        .filter(|change| include_dav || !about_dav(mailbox, change))
     {
         if ops.len() >= MAX_EVENT_OPS {
             break;
@@ -2907,7 +2926,7 @@ struct Checked {
 
 /// What of an event as a server has it (`theirs`) is not as it was `sent`: empty when the server
 /// shows what it was told.
-fn not_shown(sent: &EventFields, theirs: &Event, offset_at: &dyn Fn(Timestamp) -> i32) -> Vec<&'static str> {
+pub(super) fn not_shown(sent: &EventFields, theirs: &Event, offset_at: &dyn Fn(Timestamp) -> i32) -> Vec<&'static str> {
     let have = fields_of(theirs, offset_at);
     let mut differs = Vec::new();
     if sent.time.is_some_and(|time| have.time != Some(time)) {

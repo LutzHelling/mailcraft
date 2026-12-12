@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! An account's calendar and contacts servers (CalDAV and CardDAV, #209, spec C4): the settings
 //! ([`DavServer`], `Account::dav`) and the commands that set and clear them, and the host's side of
-//! a synchronisation, which for now only refuses ([`super::dav_sync`]).
+//! calendar synchronization and event writes ([`super::dav_sync`]).
 //!
 //! The engine asks nothing of any server. `account.davSet` checks the settings as text, as
 //! `account.edit` does an Exchange server's, and keeps them; nothing is sent until a host with
@@ -11,7 +11,8 @@
 //! origin's to another.
 //!
 //! A preview ([`Session::dav_enabled`]): on in the desktop app unless it is started with
-//! `MAILCRAFT_DAV=0`, off everywhere else. Calendars are only read ([`Session::dav_writes_on`]).
+//! `MAILCRAFT_DAV=0`, off everywhere else. Event writes are separately gated by
+//! [`Session::dav_writes_on`].
 
 use mailcraft_model::{Account, DavServer};
 use serde_json::{Value, json};
@@ -21,10 +22,10 @@ use crate::{CmdError, CmdResult, CommandSpec, Session, p};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        CommandSpec::new("account.davSet", "Calendar and Contacts Server", "File › Info", set)
+        CommandSpec::new("account.davSet", "Calendar and Contacts Server", "File › Options", set)
             .params(r#"{"id": number (an account), "calendarHomes"?: [string] (the https:// addresses of its CalDAV homes, at most 8), "contactHomes"?: [string] (its CardDAV homes), "username"?: string (the name that signs in; empty: the account's address), "trusted"?: string (the SHA-256 fingerprint of the one certificate trusted for these servers besides the system's), "separatePassword"?: bool (the password for them is not the account's own)} — keeps where the account's calendars and contacts are. Checked as text only: https, no user name in an address, not Microsoft's or Google's; nothing is sent. The password is never a setting: it is held per origin, and never borrowed from another. Another user name or certificate, or a home taken away, is another server: what was read from the old one is forgotten (of a home taken away, only what was in it). Can't be undone, and nothing before it can. Answers {"id", "origins": number, "changedServer": bool, "messages": [string] (what became of contact changes the server had not been told of)}"#)
             .when(switched_on),
-        CommandSpec::new("account.davOff", "Stop Using Calendar and Contacts Server", "File › Info", off)
+        CommandSpec::new("account.davOff", "Stop Using Calendar and Contacts Server", "File › Options", off)
             .params(r#"{"id": number (an account)} — forgets where the account's calendars and contacts server is and what was kept of its collections; nothing is sent and nothing is removed from the server. Can't be undone, and nothing before it can. Answers {"id", "off": bool (the account had one), "messages": [string] (what became of contact changes the server had not been told of)}"#),
     ]
 }

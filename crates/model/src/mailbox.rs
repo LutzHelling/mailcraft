@@ -4944,7 +4944,7 @@ impl Mailbox {
     pub fn default_calendar(&self) -> Option<Id> {
         // (A copy of a calendar on the web, or one that may only be read: never where an event
         // goes unasked.)
-        self.calendars.iter().find(|c| !c.is_subscribed() && c.can_edit()).map(|c| c.id)
+        self.calendars.iter().find(|c| c.origin.is_local() && !c.is_subscribed() && c.can_edit()).map(|c| c.id)
     }
 
     /// [`Self::default_calendar`], and a calendar of the mailbox's own made when there is none.

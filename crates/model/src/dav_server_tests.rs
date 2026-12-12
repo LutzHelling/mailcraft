@@ -559,6 +559,7 @@ fn another_address_is_another_place_only_where_it_signs_in() {
 fn a_repair_keeps_the_calendars_of_dropped_settings_as_the_mailboxes_own() {
     let mut mailbox = crate::Mailbox::with_local_account("", "");
     let account = mailbox.accounts[0].id;
+    mailbox.accounts[0].kind = crate::AccountKind::Microsoft;
     mailbox.accounts[0].dav = Some(server());
     assert!(!mailbox.accounts[0].may_have_dav());
     for (id, name) in [(900, "work"), (901, "trips")] {
@@ -571,4 +572,19 @@ fn a_repair_keeps_the_calendars_of_dropped_settings_as_the_mailboxes_own() {
         let calendar = mailbox.calendars.iter().find(|c| c.name == name).unwrap();
         assert!(calendar.origin.is_local() && calendar.can_edit(), "{name}: {calendar:?}");
     }
+}
+
+#[test]
+fn a_local_account_can_sign_in_to_its_standalone_calendar_server_only_with_its_own_password() {
+    let origin = "https://dav.example.org";
+    let account = Account {
+        id: 8,
+        email: "calendar@example.org".into(),
+        kind: AccountKind::Local,
+        dav: Some(DavServer { separate_password: false, ..server() }),
+        ..Default::default()
+    };
+    assert!(account.may_have_dav());
+    assert!(account.dav_own_password());
+    assert!(!account.dav_may_use_mail_password(origin));
 }

@@ -87,7 +87,7 @@ fn world_with(calendars: &[&str], books: &[&str], limits: Limits) -> World {
         let download = mailcraft_net::dav::run(&job.ask, &|origin| job.passwords.get(origin).cloned(), &line, NOW, &limits);
         seen.lock().unwrap().push(download.clone());
         let (send, receive) = std::sync::mpsc::channel();
-        send.send(DavDone { download }).unwrap();
+        send.send(DavDone { download, uploaded: None }).unwrap();
         receive
     }));
     World { app, account, server, left, runs }

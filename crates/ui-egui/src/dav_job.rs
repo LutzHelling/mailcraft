@@ -30,7 +30,7 @@ use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
 use std::sync::mpsc::Receiver;
 
-use mailcraft_model::{DavAsk, DavDownload, DavProblem, Id};
+use mailcraft_model::{DavAsk, DavChanges, DavDownload, DavProblem, DavUploaded, Id};
 use serde_json::{Value, json};
 
 use crate::{MailApp, now_ms};
@@ -58,6 +58,7 @@ pub(crate) fn backoff(failing: u32, wait: f64) -> f64 {
 /// What the host is to do: ask the server of one account, with these passwords (by origin).
 pub struct DavJob {
     pub ask: DavAsk,
+    pub changes: DavChanges,
     /// The passwords the account has for its origins, which the host sends only in answer to that
     /// origin's own challenge.
     pub passwords: HashMap<String, String>,
@@ -74,6 +75,7 @@ impl std::fmt::Debug for DavJob {
 #[derive(Debug)]
 pub struct DavDone {
     pub download: DavDownload,
+    pub uploaded: Option<DavUploaded>,
 }
 
 /// What the window remembers of the job.
@@ -120,6 +122,9 @@ pub(crate) struct DavSync {
     settings: HashMap<Id, (u64, bool)>,
     /// The trouble each account was last told to the owner for, so that it is said once.
     pub(crate) shown: HashMap<Id, DavProblem>,
+    /// The last specific calendar sync error for each account, kept until a successful run or
+    /// changed settings so the owner can find it in File › Info.
+    pub(crate) messages: HashMap<Id, String>,
     /// Whether each account's servers have a password of their own, to see it change.
     separate: HashMap<Id, bool>,
     /// The accounts the owner was told are full ([`DavProblem::Full`]), with the generation of
@@ -142,6 +147,10 @@ impl MailApp {
             return Some(DavProblem::Full);
         }
         self.dav.shown.get(&account).copied()
+    }
+
+    pub(crate) fn dav_message(&self, account: Id) -> Option<&str> {
+        self.dav.messages.get(&account).map(String::as_str)
     }
 
     /// The account's mail password as the window has it: typed this session, or what the
@@ -273,7 +282,10 @@ impl MailApp {
                 Err(std::sync::mpsc::TryRecvError::Empty) => return,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
                     let (contacts, generation) = (self.dav.contacts.last, self.dav.sent_generation);
-                    DavDone { download: DavDownload { account, contacts, generation, problem: DavProblem::Unreachable, ..Default::default() } }
+                    DavDone {
+                        download: DavDownload { account, contacts, generation, problem: DavProblem::Unreachable, ..Default::default() },
+                        uploaded: None,
+                    }
                 }
             };
             self.dav.job = None;
@@ -323,6 +335,21 @@ impl MailApp {
         }
         let Some(ask) = self.next_dav_ask(&skip, now, between) else { return };
         let account = ask.account;
+        let changes = match self.session.run("sync.davChanges", &json!({"account": account})) {
+            Ok(value) => match serde_json::from_value::<DavChanges>(value) {
+                Ok(changes) => changes,
+                Err(_) => {
+                    self.session.sync_status = tl!("Calendar changes could not be prepared for sending.").to_string();
+                    log::warn!("calendar changes could not be prepared for sending");
+                    return;
+                }
+            },
+            Err(error) => {
+                self.session.sync_status = error.to_string();
+                log::warn!("calendar changes could not be prepared for sending");
+                return;
+            }
+        };
         let sent = self.dav_passwords_of(account);
         let passwords: HashMap<String, String> = sent.iter().map(|(o, (p, _))| (o.clone(), p.clone())).collect();
         let Some(start) = &self.services.dav else { return };
@@ -330,7 +357,7 @@ impl MailApp {
         self.dav.sent_under = ask.server.clone();
         self.dav.sent_generation = ask.generation;
         self.dav.sent_own = self.session.mailbox.account(account).is_some_and(|a| a.dav_own_password());
-        let receive = start(DavJob { ask, passwords });
+        let receive = start(DavJob { ask, changes, passwords });
         self.dav.job = Some((account, receive));
     }
 
@@ -405,11 +432,55 @@ impl MailApp {
             }
             return;
         }
+        let mut upload_wait = 0u64;
+        let mut upload_message = None;
+        if let Some(upload) = done.uploaded {
+            let upload_error =
+                upload.uploaded.outcomes.iter().find(|outcome| outcome.result != mailcraft_model::remote::EventResult::Done).and_then(|outcome| {
+                    let detail =
+                        if outcome.error.is_empty() && outcome.status > 0 { format!("HTTP {}", outcome.status) } else { outcome.error.clone() };
+                    let detail: String = detail.chars().filter(|c| !c.is_control()).take(200).collect();
+                    (!detail.is_empty())
+                        .then(|| crate::i18n::fmt(tl!("The CalDAV server didn't accept an event change: {error}"), &[("error", &detail)]))
+                });
+            for origin in &upload.signed_in {
+                if !signed_in.contains(origin) {
+                    signed_in.push(origin.clone());
+                }
+            }
+            upload_wait = upload.wait;
+            if problem == DavProblem::None && upload.problem != DavProblem::None {
+                problem = upload.problem;
+            }
+            match self.session.run("sync.applyDavUploaded", &json!({"result": upload})) {
+                Ok(applied_upload) => {
+                    upload_message = applied_upload
+                        .get("messages")
+                        .and_then(Value::as_array)
+                        .and_then(|messages| messages.first())
+                        .and_then(Value::as_str)
+                        .map(str::to_string)
+                        .or(upload_error);
+                    if let Some(wait) = applied_upload.get("wait").and_then(Value::as_u64) {
+                        upload_wait = upload_wait.max(wait);
+                    }
+                }
+                Err(_) => {
+                    log::warn!("a calendar server's upload couldn't be taken in");
+                    signed_in.clear();
+                    if matches!(problem, DavProblem::None | DavProblem::Limits) {
+                        problem = DavProblem::ServerErrors;
+                    }
+                }
+            }
+        }
         let applied = match self.session.run("sync.applyDav", &json!({"result": download})) {
             Ok(applied) => {
                 // (The engine says what it found too: an account that is full.)
                 if let Some(said) = applied.get("problem").and_then(|p| serde_json::from_value::<DavProblem>(p.clone()).ok()) {
-                    problem = said;
+                    if said != DavProblem::None || problem == DavProblem::None {
+                        problem = said;
+                    }
                 }
                 applied
             }
@@ -535,7 +606,7 @@ impl MailApp {
                 self.dav.trouble.remove(&account);
             } else {
                 let failing = self.dav.trouble.get(&account).map_or(0, |(n, _)| *n).saturating_add(1);
-                self.dav.trouble.insert(account, (failing, now + backoff(failing, wait)));
+                self.dav.trouble.insert(account, (failing, now + backoff(failing, wait.max(upload_wait as f64))));
             }
             // Said to the owner once for each account and kind of trouble, naming the account as
             // the folder pane does (nothing of the server, nor the name that signs in). That it
@@ -573,6 +644,15 @@ impl MailApp {
                     self.status(crate::i18n::fmt(said, &[("account", name.as_str())]));
                 }
             }
+        }
+        let message = upload_message.or_else(|| {
+            applied.get("messages").and_then(Value::as_array).and_then(|messages| messages.first()).and_then(Value::as_str).map(str::to_string)
+        });
+        if let Some(message) = message {
+            self.dav.messages.insert(account, message.clone());
+            self.status(message);
+        } else if problem == DavProblem::None {
+            self.dav.messages.remove(&account);
         }
     }
 }

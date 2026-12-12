@@ -708,6 +708,8 @@ const NEVER: &[&str] = &[
     "account.setEncryption",
     "ui.signatureFile",
     "ui.chooseSignatureFile",
+    // Whether this window reads from calendar servers is the owner's choice.
+    "ui.caldavEnabled",
     // The owner's Dismiss and Snooze of a follow-up reminder (#948): an agent never does either
     // for the owner.
     "mail.dismissReminder",
@@ -811,6 +813,7 @@ const NEVER: &[&str] = &[
     "ui.copyDiagnostics",
     // Only the owner may configure an OAuth registration; an agent has no route to its
     // installed-app registration value, even when granted account/settings commands.
+    "ui.caldavEnabled",
     "ui.googleClientId",
     "ui.googleClientSecret",
     // The owner's own keys (#30 R12, R13): imported, removed and looked for in the window only,
