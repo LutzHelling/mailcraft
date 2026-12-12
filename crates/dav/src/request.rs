@@ -12,7 +12,7 @@
 use crate::href::{HrefError, Origin, TrustedOrigin};
 use crate::http::{EndpointError, HttpRequest, Method, Secret};
 use crate::xml::{CALDAV, CARDDAV, DAV};
-use std::fmt;
+use std::{borrow::Cow, fmt};
 
 /// Most hrefs in one multiget (RFC 4791 §7.9 and RFC 6352 §8.7 leave the number to the client).
 pub const MAX_MULTIGET: usize = 100;
@@ -68,6 +68,8 @@ pub enum RequestError {
     Endpoint(EndpointError),
     /// A token, ETag, name or time that is not one.
     Invalid,
+    /// An ETag the server gave cannot be used safely in an `If-Match` condition.
+    InvalidEntityTag,
     /// Nothing to ask, or more than [`MAX_MULTIGET`] hrefs.
     Count,
     /// A body larger than [`MAX_RESOURCE`].
@@ -90,6 +92,7 @@ impl fmt::Display for RequestError {
             Self::Href(e) => e.fmt(f),
             Self::Endpoint(e) => e.fmt(f),
             Self::Invalid => f.write_str("a value the server gave is not one that can be sent back"),
+            Self::InvalidEntityTag => f.write_str("the calendar server's ETag is not a valid or safely quotable HTTP entity-tag"),
             Self::Count => f.write_str("too many or no addresses in one request"),
             Self::TooLarge => f.write_str("the document is too large to send"),
         }
@@ -173,6 +176,20 @@ fn valid_entity_tag(tag: &str) -> bool {
         return false;
     };
     opaque.iter().all(|b| matches!(*b, 0x21 | 0x23..=0x7e) || *b >= 0x80)
+}
+
+fn entity_tag_for_if_match(tag: &str) -> Option<Cow<'_, str>> {
+    if valid_entity_tag(tag) {
+        return Some(Cow::Borrowed(tag));
+    }
+    if tag.is_empty() || tag == "*" || tag.len() > MAX_TOKEN.saturating_sub(2) || tag.starts_with("W/") || tag.starts_with("w/") {
+        return None;
+    }
+    let bytes = tag.as_bytes();
+    if !bytes.iter().all(|b| matches!(*b, 0x21 | 0x23..=0x7e) || *b >= 0x80) {
+        return None;
+    }
+    Some(Cow::Owned(format!("\"{tag}\"")))
 }
 
 fn document(root: &str, body: &str) -> Vec<u8> {
@@ -347,23 +364,21 @@ impl Endpoint {
     }
 
     /// `PUT` that replaces `resource` (inside `collection`) only while it still has exactly the
-    /// entity-tag `etag` (`If-Match`); a wildcard or a list is refused.
+    /// entity-tag `etag` (`If-Match`); a wildcard or a list is refused. A safe unquoted opaque tag
+    /// is quoted before it is sent.
     pub fn put_change(&self, kind: Kind, collection: &str, resource: &str, etag: &str, body: &str) -> Result<HttpRequest, RequestError> {
         let url = self.inside(collection, resource)?;
-        if !valid_entity_tag(etag) {
-            return Err(RequestError::Invalid);
-        }
-        self.put(kind, &url, body, ("If-Match", etag))
+        let etag = entity_tag_for_if_match(etag).ok_or(RequestError::InvalidEntityTag)?;
+        self.put(kind, &url, body, ("If-Match", etag.as_ref()))
     }
 
     /// `DELETE` of `resource` (inside `collection`) only while it still has exactly the
-    /// entity-tag `etag` (`If-Match`); a wildcard or a list is refused.
+    /// entity-tag `etag` (`If-Match`); a wildcard or a list is refused. A safe unquoted opaque tag
+    /// is quoted before it is sent.
     pub fn delete(&self, collection: &str, resource: &str, etag: &str) -> Result<HttpRequest, RequestError> {
         let url = self.inside(collection, resource)?;
-        if !valid_entity_tag(etag) {
-            return Err(RequestError::Invalid);
-        }
-        self.build(Method::Delete, &url, &[("If-Match", etag)], Vec::new())
+        let etag = entity_tag_for_if_match(etag).ok_or(RequestError::InvalidEntityTag)?;
+        self.build(Method::Delete, &url, &[("If-Match", etag.as_ref())], Vec::new())
     }
 
     fn inside(&self, collection: &str, resource: &str) -> Result<String, RequestError> {

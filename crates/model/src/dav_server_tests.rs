@@ -408,3 +408,18 @@ fn a_token_sign_in_never_goes_to_its_calendar_servers() {
         assert!(a.mail_secret_never_to_dav() && a.dav_own_password() && !a.dav_may_use_mail_password(origin));
     }
 }
+
+#[test]
+fn a_local_account_can_sign_in_to_its_standalone_calendar_server_only_with_its_own_password() {
+    let origin = "https://dav.example.org";
+    let account = Account {
+        id: 8,
+        email: "calendar@example.org".into(),
+        kind: AccountKind::Local,
+        dav: Some(DavServer { separate_password: false, ..server() }),
+        ..Default::default()
+    };
+    assert!(account.may_have_dav());
+    assert!(account.dav_own_password());
+    assert!(!account.dav_may_use_mail_password(origin));
+}

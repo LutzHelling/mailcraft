@@ -1,0 +1,1 @@
+| 2026-12-11 | Subscribed Internet Calendars can fetch HTTPS `.ics` feeds with separate Basic-auth credentials. The credentials stay in the OS credential store or session memory and are sent only to the feed's original origin; CalDAV collection synchronization is still separate. |

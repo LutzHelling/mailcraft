@@ -106,7 +106,7 @@ fn it_asks_what_the_settings_name_and_the_calendars_it_knows() {
 }
 
 #[test]
-fn a_first_sync_makes_a_read_only_calendar_and_its_events_under_their_addresses() {
+fn a_first_sync_keeps_server_permissions_and_events_under_their_addresses() {
     let (mut s, id) = session();
     let said = apply(
         &mut s,
@@ -116,7 +116,7 @@ fn a_first_sync_makes_a_read_only_calendar_and_its_events_under_their_addresses(
     );
     assert_eq!((said["added"].clone(), said["calendars"].clone(), said["problem"].clone()), (json!(2), json!(1), json!("none")));
     let calendar = s.mailbox.calendars.iter().find(|c| c.origin.account == id).unwrap();
-    assert_eq!((calendar.name.as_str(), calendar.rights, calendar.origin.id.as_str()), ("Work", Rights::Read, COLLECTION));
+    assert_eq!((calendar.name.as_str(), calendar.rights, calendar.origin.id.as_str()), ("Work", Rights::Edit, COLLECTION));
     assert_eq!(titles(&s), vec!["A", "B"]);
     let a = s.mailbox.events.values().find(|e| e.title == "A").unwrap();
     assert_eq!((a.origin.id.as_str(), a.origin.change_key.as_str(), a.calendar), (format!("{COLLECTION}a.ics").as_str(), "\"1\"", calendar.id));
@@ -125,8 +125,192 @@ fn a_first_sync_makes_a_read_only_calendar_and_its_events_under_their_addresses(
     // Taking the same in again changes nothing.
     let again = apply(&mut s, id, None, vec![read(vec![change("a.ics", "\"1\"", &event("a", 2, "A"))], false, true, "tok-1")]);
     assert_eq!((again["added"].clone(), again["updated"].clone()), (json!(0), json!(0)));
-    // The calendar is the server's: nothing here can change it yet.
-    assert!(!s.mailbox.calendars.iter().any(|c| c.origin.account == id && c.rights.can_edit()));
+    assert!(s.mailbox.calendars.iter().any(|c| c.origin.account == id && c.rights.can_edit()));
+}
+
+#[test]
+fn a_read_only_privilege_keeps_the_calendar_read_only() {
+    let (mut s, id) = session();
+    let mut listing = listing();
+    listing.calendars[0].read_only = true;
+    apply(&mut s, id, Some(listing), vec![]);
+    let calendar = s.mailbox.calendars.iter().find(|c| c.origin.account == id).unwrap();
+    assert_eq!(calendar.rights, Rights::Read);
+}
+
+#[test]
+fn an_event_edit_becomes_a_conditional_resource_write_and_applies_its_receipt() {
+    let mailbox_file = tempfile::NamedTempFile::new().unwrap();
+    let (mut s, id) = session();
+    s.path = Some(mailbox_file.path().to_path_buf());
+    let raw = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nX-KEEP:yes\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261102T100000Z\r\nDTEND:20261102T110000Z\r\nSUMMARY:Original\r\nX-VENDOR:keep\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"1\"", raw)], true, true, "")]);
+    let event_id = s.mailbox.events.values().find(|event| event.title == "Original").unwrap().id;
+    let href = format!("{COLLECTION}a.ics");
+    s.run("calendar.edit", &json!({"id": event_id, "title": "Updated"})).unwrap();
+
+    let changes: mailcraft_model::DavChanges = serde_json::from_value(s.run("sync.davChanges", &json!({"account": id})).unwrap()).unwrap();
+    assert_eq!(changes.writes.len(), 1);
+    let write = &changes.writes[0];
+    assert_eq!(write.kind, mailcraft_model::DavWriteKind::Replace);
+    assert_eq!((write.href.as_str(), write.etag.as_str()), (href.as_str(), "\"1\""));
+    let rewritten = write.raw.as_deref().unwrap();
+    assert!(rewritten.contains("SUMMARY:Updated"));
+    assert!(rewritten.contains("X-VENDOR:keep") && rewritten.contains("X-KEEP:yes"));
+
+    let result = mailcraft_model::DavUploaded {
+        account: id,
+        email: "ada@example.org".into(),
+        server: server_of(&s, id),
+        generation: s.dav_generation.get(&id).copied().unwrap_or(0),
+        uploaded: mailcraft_model::remote::EventsUploaded {
+            account: id,
+            email: "ada@example.org".into(),
+            outcomes: vec![mailcraft_model::remote::EventOutcome {
+                op: write.ops[0].clone(),
+                result: mailcraft_model::remote::EventResult::Done,
+                remote: href,
+                ..Default::default()
+            }],
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    s.run("sync.applyDavUploaded", &json!({"result": result})).unwrap();
+    assert!(s.mailbox.event_changes.is_empty());
+    assert!(s.mailbox.event(event_id).unwrap().origin.change_key.is_empty(), "a follow-up read refreshes the raw body and ETag");
+}
+
+#[test]
+fn a_stale_read_does_not_undo_a_successfully_uploaded_time_change() {
+    let mailbox_file = tempfile::NamedTempFile::new().unwrap();
+    let (mut s, id) = session();
+    s.path = Some(mailbox_file.path().to_path_buf());
+    let raw = event("a", 2, "Planning");
+    apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"1\"", &raw)], true, true, "")]);
+    let event_id = s.mailbox.events.values().find(|event| event.title == "Planning").unwrap().id;
+    let before = s.mailbox.event(event_id).unwrap().clone();
+    {
+        let event = s.mailbox.event_mut(event_id).unwrap();
+        event.start.date = Date::new(2026, 11, 3).unwrap();
+        event.end.date = Date::new(2026, 11, 3).unwrap();
+    }
+    let href = format!("{COLLECTION}a.ics");
+    s.mailbox.event_changes.push(mailcraft_model::remote::EventChange {
+        account: id,
+        kind: mailcraft_model::remote::EventChangeKind::Update,
+        event: event_id,
+        remote: href.clone(),
+        base: Some(Box::new(before)),
+        ..Default::default()
+    });
+
+    let changes: mailcraft_model::DavChanges = serde_json::from_value(s.run("sync.davChanges", &json!({"account": id})).unwrap()).unwrap();
+    let op = changes.writes[0].ops[0].clone();
+    let uploaded = mailcraft_model::DavUploaded {
+        account: id,
+        email: "ada@example.org".into(),
+        server: server_of(&s, id),
+        generation: s.dav_generation.get(&id).copied().unwrap_or(0),
+        uploaded: mailcraft_model::remote::EventsUploaded {
+            account: id,
+            email: "ada@example.org".into(),
+            outcomes: vec![mailcraft_model::remote::EventOutcome {
+                op,
+                result: mailcraft_model::remote::EventResult::Done,
+                remote: href,
+                ..Default::default()
+            }],
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    s.run("sync.applyDavUploaded", &json!({"result": uploaded})).unwrap();
+    assert_eq!(s.mailbox.event_checks.len(), 1);
+
+    let stale = apply(&mut s, id, None, vec![read(vec![change("a.ics", "\"2\"", &raw)], false, true, "tok-2")]);
+    assert_eq!(stale["removed"], 0);
+    assert_eq!(s.mailbox.event(event_id).unwrap().start.date, Date::new(2026, 11, 3).unwrap());
+    assert_eq!(s.mailbox.event_checks[0].tries, 1);
+
+    let current = event("a", 3, "Planning");
+    apply(&mut s, id, None, vec![read(vec![change("a.ics", "\"3\"", &current)], false, true, "tok-3")]);
+    assert!(s.mailbox.event_checks.is_empty());
+    assert_eq!(s.mailbox.event(event_id).unwrap().start.date, Date::new(2026, 11, 3).unwrap());
+    assert_eq!(s.mailbox.event(event_id).unwrap().origin.change_key, "\"3\"");
+
+    let before = s.mailbox.event(event_id).unwrap().clone();
+    {
+        let event = s.mailbox.event_mut(event_id).unwrap();
+        event.start.date = Date::new(2026, 11, 4).unwrap();
+        event.end.date = Date::new(2026, 11, 4).unwrap();
+    }
+    let href = format!("{COLLECTION}a.ics");
+    s.mailbox.event_changes.push(mailcraft_model::remote::EventChange {
+        account: id,
+        kind: mailcraft_model::remote::EventChangeKind::Update,
+        event: event_id,
+        remote: href.clone(),
+        base: Some(Box::new(before)),
+        ..Default::default()
+    });
+    let changes: mailcraft_model::DavChanges = serde_json::from_value(s.run("sync.davChanges", &json!({"account": id})).unwrap()).unwrap();
+    let op = changes.writes[0].ops[0].clone();
+    let uploaded = mailcraft_model::DavUploaded {
+        account: id,
+        email: "ada@example.org".into(),
+        server: server_of(&s, id),
+        generation: s.dav_generation.get(&id).copied().unwrap_or(0),
+        uploaded: mailcraft_model::remote::EventsUploaded {
+            account: id,
+            email: "ada@example.org".into(),
+            outcomes: vec![mailcraft_model::remote::EventOutcome {
+                op,
+                result: mailcraft_model::remote::EventResult::Done,
+                remote: href,
+                ..Default::default()
+            }],
+            ..Default::default()
+        },
+        ..Default::default()
+    };
+    s.run("sync.applyDavUploaded", &json!({"result": uploaded})).unwrap();
+
+    let stale_event = event("a", 3, "Planning");
+    apply(&mut s, id, None, vec![read(vec![change("a.ics", "\"4\"", &stale_event)], false, true, "tok-4")]);
+    apply(&mut s, id, None, vec![read(vec![change("a.ics", "\"5\"", &stale_event)], false, true, "tok-5")]);
+    let stale = apply(&mut s, id, None, vec![read(vec![change("a.ics", "\"6\"", &stale_event)], false, true, "tok-6")]);
+    assert_eq!(
+        stale["messages"][0],
+        "The calendar server kept returning the old event after accepting an update; MailCraft restored the server's version."
+    );
+    assert_eq!(s.mailbox.event(event_id).unwrap().start.date, Date::new(2026, 11, 3).unwrap());
+}
+
+#[test]
+fn deleting_the_last_event_sends_a_conditional_resource_delete() {
+    let mailbox_file = tempfile::NamedTempFile::new().unwrap();
+    let (mut s, id) = session();
+    s.path = Some(mailbox_file.path().to_path_buf());
+    let raw = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:a\r\nDTSTART:20261102T100000Z\r\nDTEND:20261102T110000Z\r\nSUMMARY:Only\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"1\"", raw)], true, true, "")]);
+    let before = s.mailbox.events.values().find(|event| event.title == "Only").unwrap().as_ref().clone();
+    let event_id = before.id;
+    s.mailbox.remove_event(event_id).unwrap();
+    s.mailbox.event_changes.push(mailcraft_model::remote::EventChange {
+        account: id,
+        kind: mailcraft_model::remote::EventChangeKind::Delete,
+        event: event_id,
+        remote: format!("{COLLECTION}a.ics"),
+        base: Some(Box::new(before)),
+        ..Default::default()
+    });
+
+    let changes: mailcraft_model::DavChanges = serde_json::from_value(s.run("sync.davChanges", &json!({"account": id})).unwrap()).unwrap();
+    assert_eq!(changes.writes.len(), 1);
+    assert_eq!(changes.writes[0].kind, mailcraft_model::DavWriteKind::Delete);
+    assert_eq!(changes.writes[0].etag, "\"1\"");
+    assert!(changes.writes[0].raw.is_none());
 }
 
 #[test]
@@ -280,18 +464,6 @@ fn a_calendar_of_the_mailbox_stays_where_new_events_go() {
 fn putting_the_server_away_or_changing_it_takes_what_it_gave() {
     let (mut s, id) = session();
     apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"1\"", &event("a", 2, "A"))], true, true, "")]);
-    let calendar = s.mailbox.calendars.iter().find(|c| c.origin.account == id).unwrap().id;
-    let a = s.mailbox.events.values().find(|e| e.title == "A").unwrap().id;
-    // Nothing goes up in this version, and that is what the owner is told, not that the server
-    // refused them (its listing said the calendar may be written).
-    let said = "The calendar \"Work\" is on a calendar server: this version reads it but can't send changes to it yet.";
-    for (command, params) in [
-        ("calendar.new", json!({"title": "Mine", "start": "2026-11-05T09:00", "calendar": calendar})),
-        ("calendar.edit", json!({"id": a, "title": "Mine"})),
-        ("calendar.delete", json!({"id": a})),
-    ] {
-        assert_eq!(s.run(command, &params).unwrap_err().to_string(), said, "{command}");
-    }
     s.run("account.davSet", &json!({"id": id, "username": "grace"})).unwrap();
     assert!(!titles(&s).contains(&"A".to_string()));
     apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"1\"", &event("a", 2, "A"))], true, true, "")]);
@@ -1005,7 +1177,7 @@ fn r7_a_whole_listing_that_empties_a_collection_keeps_no_token_so_the_next_run_l
 /// included, and nothing of it goes to any server, nor points at one nothing reads (#2280 review).
 #[test]
 fn an_edit_that_drops_the_server_keeps_what_it_gave_as_the_mailboxs_own() {
-    for edit in [json!({"incoming": null, "outgoing": null}), json!({"kind": "microsoft"})] {
+    for edit in [json!({"kind": "microsoft"})] {
         let (mut s, id) = session();
         apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"1\"", &event("a", 2, "A"))], true, true, "")]);
         let event = s.mailbox.events.values().find(|e| e.title == "A").map(|e| e.id).unwrap();

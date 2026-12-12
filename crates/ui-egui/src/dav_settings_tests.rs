@@ -1,11 +1,14 @@
 // SPDX-FileCopyrightText: MailCraft contributors
 // SPDX-License-Identifier: MIT OR Apache-2.0
-//! Calendars and Contacts in File › Info (#209, D7): the settings as typed, the password held for
+//! CalDAV settings in File › Options and status in File › Info (#209, D7): the password held for
 //! its own origin only, Stop using these servers, and Find with a stand-in for the host's search.
 
 use mailcraft_engine::Session;
 use mailcraft_model::{DavProblem, Id};
 use serde_json::json;
+
+use egui::accesskit::Role;
+use egui_kittest::kittest::Queryable;
 
 use crate::dav_settings::{DavSettings, status};
 use crate::{MailApp, Services};
@@ -41,6 +44,74 @@ fn the_window_opens_only_while_the_feature_is_on_and_for_an_account_that_may_hav
     a.dialog = None;
     let _ = a.execute("ui.dialog", json!({"name": "davSettings", "id": microsoft}));
     assert!(a.dialog.is_none());
+
+    let local = a.execute("account.add", json!({"email": "calendar@example.net", "kind": "local"})).unwrap()["id"].as_u64().unwrap();
+    let mut settings = DavSettings::open(&a, local).unwrap();
+    assert!(settings.forced, "a standalone calendar account never borrows a mail password");
+    settings.calendars = format!("{CAL}/calendar/");
+    settings.username = "calendar-owner".into();
+    settings.password = "separate".into();
+    assert!(settings.save(&mut a));
+    assert_eq!(a.dav_password(local, CAL).as_deref(), Some("separate"));
+}
+
+#[test]
+fn caldav_sync_is_opt_in_and_the_choice_survives_restoring_ui_preferences() {
+    let (mut a, id) = app();
+    a.session.dav_enabled = false;
+    assert!(!a.ui.caldav_enabled);
+    assert!(DavSettings::open(&a, id).is_none());
+    assert!(matches!(
+        mailcraft_engine::agent::check(&a.session, "ui.caldavEnabled", &json!({"value": true}), &mailcraft_engine::agent::Class::ALL),
+        mailcraft_engine::agent::Verdict::Refuse(_)
+    ));
+    assert!(a.execute("ui.caldavEnabled", json!({"value": true})).unwrap()["value"].as_bool().unwrap());
+    assert!(a.session.dav_enabled);
+    assert!(DavSettings::open(&a, id).is_some());
+
+    let saved = serde_json::to_string(&a.prefs()).unwrap();
+    let restored_ui = serde_json::from_str(&saved).unwrap();
+    let mut restored = MailApp::new(Session::at(mailcraft_engine::sample::mailbox(NOW, 0), NOW, 0), Services::default());
+    restored.apply_prefs(restored_ui);
+    assert!(restored.ui.caldav_enabled);
+    assert!(restored.session.dav_enabled);
+
+    restored.execute("ui.caldavEnabled", json!({"value": false})).unwrap();
+    assert!(!restored.ui.caldav_enabled);
+    assert!(!restored.session.dav_enabled);
+}
+
+#[test]
+fn existing_caldav_settings_can_be_opened_from_options() {
+    let mut w = crate::people_view::testing::window("view.mail");
+    let id = w.state_mut().execute("account.add", json!({"email": "calendar@example.net", "kind": "local"})).unwrap()["id"].as_u64().unwrap();
+    w.state_mut().execute("ui.caldavEnabled", json!({"value": true})).unwrap();
+    w.state_mut()
+        .execute("account.davSet", json!({"id": id, "calendarHomes": ["https://dav.example.org/calendars/ada/"], "username": "ada-dav"}))
+        .unwrap();
+    w.state_mut().execute("ui.backstage", json!({"value": true, "page": "options"})).unwrap();
+    w.run_steps(5);
+
+    w.get_by_role_and_label(Role::Link, tl!("Change…")).scroll_to_me();
+    w.run_steps(10);
+    w.get_by_role_and_label(Role::Link, tl!("Change…")).click();
+    w.run_steps(3);
+
+    assert!(w.state().dialog.is_some(), "the existing account's settings dialog opens");
+}
+
+#[test]
+fn info_shows_caldav_status_without_a_second_settings_entry() {
+    let mut w = crate::people_view::testing::window("view.mail");
+    w.state_mut().execute("ui.caldavEnabled", json!({"value": true})).unwrap();
+    let id = w.state_mut().execute("account.add", json!({"email": "calendar@example.net", "kind": "local"})).unwrap()["id"].as_u64().unwrap();
+    w.state_mut().execute("account.davSet", json!({"id": id, "calendarHomes": ["https://dav.example.org/calendars/ada/"]})).unwrap();
+    w.state_mut().dav.shown.insert(id, DavProblem::Unreachable);
+    w.state_mut().execute("ui.backstage", json!({"value": true, "page": "info"})).unwrap();
+    w.run_steps(5);
+
+    assert!(w.query_by_label(tl!("The server couldn't be reached. MailCraft tries again later.")).is_some());
+    assert!(w.query_by_label(tl!("Change…")).is_none());
 }
 
 #[test]
@@ -136,6 +207,9 @@ fn the_status_says_nothing_before_a_read_and_names_the_trouble_after_one() {
     assert_eq!(status(&a, a.session.mailbox.account(id).unwrap()), None, "nothing read yet");
     a.dav.shown.insert(id, DavProblem::WrongPassword);
     assert_eq!(status(&a, a.session.mailbox.account(id).unwrap()).as_deref(), Some("The server wouldn't sign in."));
+    let detail = "The calendar server returned HTTP 403.";
+    a.dav.messages.insert(id, detail.to_string());
+    assert_eq!(status(&a, a.session.mailbox.account(id).unwrap()).as_deref(), Some(detail));
 }
 
 /// What the stand-in search was given, and its way to talk back to the window.
@@ -466,10 +540,32 @@ fn the_status_says_full_and_a_save_forgets_the_old_trouble() {
     assert_eq!(status(&a, a.session.mailbox.account(id).unwrap()).as_deref(), Some("The mailbox holds as much from this server as it may."));
     a.dav.full_said.clear();
     a.dav.shown.insert(id, DavProblem::WrongPassword);
+    a.dav.messages.insert(id, "old server response".into());
     let mut d = DavSettings::open(&a, id).unwrap();
     d.calendars = format!("{CAL}/calendars/other/");
     assert!(d.save(&mut a));
     assert_eq!(status(&a, a.session.mailbox.account(id).unwrap()), None, "nothing read under the new settings yet");
+    assert!(!a.dav.messages.contains_key(&id), "the previous server's detailed status is dropped too");
+}
+
+#[test]
+fn saving_calendar_settings_retries_without_the_previous_server_backoff() {
+    let (mut a, id) = app();
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{CAL}/calendars/ada/")]})).unwrap();
+    a.dav.trouble.insert(id, (1, f64::MAX));
+    let started = std::sync::Arc::new(std::sync::Mutex::new(0));
+    let count = started.clone();
+    a.services.dav = Some(Box::new(move |_| {
+        *count.lock().unwrap() += 1;
+        std::sync::mpsc::channel().1
+    }));
+
+    let mut settings = DavSettings::open(&a, id).unwrap();
+    settings.calendars = format!("{CAL}/calendars/other/");
+    assert!(settings.save(&mut a));
+    a.dav_tick();
+
+    assert_eq!(*started.lock().unwrap(), 1, "the saved server is tried on the next tick");
 }
 
 /// What the host tells the window never shows the host in `Debug`.
@@ -680,7 +776,7 @@ fn a_job_back_after_the_rule_changed_holds_nothing() {
     let (account, email, server, generation) = asked.lock().unwrap().clone().expect("a job went");
     a.execute("account.davSet", json!({"id": id, "separatePassword": false})).unwrap();
     let download = mailcraft_model::DavDownload { account, email, server, generation, signed_in: vec![CAL.into()], ..Default::default() };
-    answer.send(crate::dav_job::DavDone { download }).unwrap();
+    answer.send(crate::dav_job::DavDone { download, uploaded: None }).unwrap();
     a.dav_tick();
     a.dav_tick();
     assert!(a.dav_passwords.is_empty(), "not held again");

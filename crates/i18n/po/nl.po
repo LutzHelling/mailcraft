@@ -569,6 +569,11 @@ msgstr "Een agenda die alleen laat zien wanneer mensen bezet zijn, heeft geen af
 msgid "A calendar that only shows when people are busy has nothing that can be deleted."
 msgstr "Een agenda die alleen laat zien wanneer mensen bezet zijn, bevat niets wat verwijderd kan worden."
 
+#. what a command says
+#: crates/engine/src/cmd/calendar_subscribed.rs
+msgid "A calendar with this name already exists."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
@@ -2182,9 +2187,8 @@ msgstr "Geabonneerde agenda toepassen"
 
 #. command label
 #: crates/engine/src/cmd/dav_sync.rs
-#, fuzzy
-msgid "Apply Uploaded Calendar and Contacts Changes"
-msgstr "Geüploade agenda- en contactenwijzigingen toepassen"
+msgid "Apply Uploaded CalDAV Event Changes"
+msgstr ""
 
 #. interface, ribbon, ribbon location
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/meeting.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/zones.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/ribbon.rs
@@ -3075,6 +3079,31 @@ msgstr "Op onderwerp"
 msgid "By mail"
 msgstr "Per e-mail"
 
+#. command label
+#: crates/ui-egui/src/lib.rs
+msgid "CalDAV Calendar Sync"
+msgstr ""
+
+#. command label
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "CalDAV Event Changes to Send"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "CalDAV calendar sync"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "CalDAV event responses and single-occurrence changes are not supported yet"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "CalDAV event responses are not supported yet"
+msgstr ""
+
 #. android, command label, interface, name, ribbon, ribbon location, what a command says
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/Navigation.kt crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/selection.rs crates/engine/src/cmd/calendar/share.rs crates/engine/src/cmd/calendar_settings.rs crates/engine/src/cmd/view.rs crates/engine/src/session.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/printing.rs crates/ui-egui/src/reading/invitation.rs crates/ui-egui/src/ribbon.rs
 msgid "Calendar"
@@ -3108,11 +3137,10 @@ msgstr "Agenda twee keer vermeld"
 msgid "Calendar Server Password"
 msgstr "Wachtwoord van de agendaserver"
 
-#. command label
-#: crates/engine/src/cmd/dav_sync.rs
-#, fuzzy
-msgid "Calendar and Contacts Changes to Send"
-msgstr "Te verzenden agenda- en contactenwijzigingen"
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Calendar address"
+msgstr ""
 
 #. command label
 #: crates/engine/src/cmd/dav_account.rs
@@ -3133,13 +3161,23 @@ msgid "Calendar and contacts need your permission: File › Info › Connect cal
 msgstr "Agenda en contactpersonen hebben uw toestemming nodig: Bestand › Info › Agenda en contactpersonen verbinden"
 
 #. interface
+#: crates/ui-egui/src/dav_job.rs
+msgid "Calendar changes could not be prepared for sending."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Calendar name"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Calendars"
 msgstr "Agenda's"
 
 #. interface
-#: crates/ui-egui/src/dav_settings.rs
+#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Calendars and Contacts"
 msgstr "Agenda's en contactpersonen"
@@ -3265,7 +3303,7 @@ msgid "Can't sign"
 msgstr "Kan niet ondertekenen"
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MovePerson.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PersonEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/help.rs crates/ui-egui/src/chrome.rs crates/ui-egui/src/close_to_tray.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/encryption.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/gnome_accounts.rs crates/ui-egui/src/import_pst.rs crates/ui-egui/src/import_tree.rs crates/ui-egui/src/meeting_dialogs.rs crates/ui-egui/src/printing.rs crates/ui-egui/src/report_problem.rs crates/ui-egui/src/security.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountDialogs.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AttachmentsView.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ComposerScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/MovePerson.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PersonEditor.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/ReadingScreen.kt apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/TaskEditorScreen.kt crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/help.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/chrome.rs crates/ui-egui/src/close_to_tray.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/encryption.rs crates/ui-egui/src/forms.rs crates/ui-egui/src/gnome_accounts.rs crates/ui-egui/src/import_pst.rs crates/ui-egui/src/import_tree.rs crates/ui-egui/src/meeting_dialogs.rs crates/ui-egui/src/printing.rs crates/ui-egui/src/report_problem.rs crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Cancel"
 msgstr "Annuleren"
@@ -3615,12 +3653,6 @@ msgstr "Gewijzigd na het ondertekenen"
 #, fuzzy
 msgid "Changed: saved when you choose another signature or leave this page."
 msgstr "Gewijzigd: wordt opgeslagen wanneer u een andere handtekening kiest of deze pagina verlaat."
-
-#. what a command says
-#: crates/engine/src/cmd/dav_sync.rs
-#, fuzzy
-msgid "Changes to calendars and contacts on a server are not sent yet in this version."
-msgstr "Wijzigingen in agenda's en contacten op een server worden in deze versie nog niet verzonden."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/forms.rs
@@ -6078,6 +6110,11 @@ msgid "Editing"
 msgstr "Bewerken"
 
 #. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Edit…"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
 #, fuzzy
 msgid "Either button writes to {name}: your answer, and the time you propose."
@@ -6266,6 +6303,21 @@ msgstr "Wachtwoord invoeren…"
 #, fuzzy
 msgid "Enter a date and a time."
 msgstr "Voer een datum en een tijd in."
+
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "Enter both a user name and password. User names cannot contain a colon or control characters."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Enter the calendar address again before saving its sign-in."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "Enter this calendar's address again before saving its sign-in."
+msgstr ""
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
@@ -8668,7 +8720,7 @@ msgid "Indexing mail: {percent}%"
 msgstr "E-mail indexeren: {percent}%"
 
 #. command label, interface, name, ribbon location
-#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/auto_replies.rs crates/engine/src/cmd/calendar_subscribed.rs crates/engine/src/cmd/dav_account.rs crates/engine/src/cmd/device_limits.rs crates/engine/src/cmd/file.rs crates/engine/src/cmd/graph_switch.rs crates/engine/src/cmd/offline.rs crates/engine/src/cmd/shared.rs crates/engine/src/cmd/signing.rs crates/engine/src/cmd/tasks_remote.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/menubar.rs
+#: crates/engine/src/cmd/account.rs crates/engine/src/cmd/auto_replies.rs crates/engine/src/cmd/calendar_subscribed.rs crates/engine/src/cmd/device_limits.rs crates/engine/src/cmd/file.rs crates/engine/src/cmd/graph_switch.rs crates/engine/src/cmd/offline.rs crates/engine/src/cmd/shared.rs crates/engine/src/cmd/signing.rs crates/engine/src/cmd/tasks_remote.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/menubar.rs
 msgid "Info"
 msgstr "Info"
 
@@ -10114,6 +10166,16 @@ msgstr "MailCraft kon geen browser openen voor de pagina van Microsoft. Installe
 #, fuzzy
 msgid "MailCraft couldn't open your browser for Microsoft's approval page. Copy the message instead: the link in it opens the same page."
 msgstr "MailCraft kon uw browser niet openen voor de goedkeuringspagina van Microsoft. Kopieer in plaats daarvan het bericht: de koppeling erin opent dezelfde pagina."
+
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "MailCraft couldn't save this calendar's address and sign-in in the system's credential store. It is available for this session only."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "MailCraft couldn't save this sign-in in the system's credential store."
+msgstr ""
 
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/AccountScreens.kt
@@ -13072,6 +13134,11 @@ msgid "Off"
 msgstr "Uit"
 
 #. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Off by default. Configure each account's calendar server here. Event changes are sent to calendars whose servers allow writing."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/reading/remote.rs
 #, fuzzy
 msgid "Off: pictures are kept in memory only, and downloaded again when next needed, so their server may see more openings."
@@ -13850,7 +13917,7 @@ msgid "Optional"
 msgstr "Optioneel"
 
 #. command label, interface, name, ribbon location
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/calendar_settings.rs crates/engine/src/cmd/compose.rs crates/engine/src/cmd/encrypting.rs crates/engine/src/cmd/file.rs crates/engine/src/cmd/folder.rs crates/engine/src/cmd/keys.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/signing.rs crates/engine/src/cmd/zones.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/menubar.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar_extra.rs crates/engine/src/cmd/calendar_settings.rs crates/engine/src/cmd/compose.rs crates/engine/src/cmd/dav_account.rs crates/engine/src/cmd/encrypting.rs crates/engine/src/cmd/file.rs crates/engine/src/cmd/folder.rs crates/engine/src/cmd/keys.rs crates/engine/src/cmd/send_later.rs crates/engine/src/cmd/signing.rs crates/engine/src/cmd/zones.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/lib.rs crates/ui-egui/src/menubar.rs
 msgid "Options"
 msgstr "Opties"
 
@@ -14168,7 +14235,7 @@ msgid "Part of your mailbox is damaged"
 msgstr "Een deel van uw postvak is beschadigd"
 
 #. interface
-#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/dav_settings.rs
+#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Password"
 msgstr "Wachtwoord"
@@ -14871,6 +14938,11 @@ msgstr "Uitnodiging lezen"
 #, fuzzy
 msgid "Read again for each new message. If unavailable, the usual signature is used."
 msgstr "Wordt voor elk nieuw bericht opnieuw gelezen. Als het niet beschikbaar is, wordt de gebruikelijke handtekening gebruikt."
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Read calendars from CalDAV servers"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/advanced_search.rs
@@ -16234,6 +16306,11 @@ msgid "Save as iCalendar…"
 msgstr "Opslaan als iCalendar…"
 
 #. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Save changes"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Save doesn't keep what was found on {hosts}: MailCraft didn't ask you about it. Type its address to use it."
@@ -16280,6 +16357,11 @@ msgstr "Sla de wijzigingen aan dit account op, of verwerp ze, voordat u overscha
 #, fuzzy
 msgid "Save out"
 msgstr "Wegschrijven"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Save sign-in"
+msgstr ""
 
 #. ribbon
 #: crates/ui-egui/src/ribbon.rs
@@ -17226,6 +17308,11 @@ msgstr "Verzonden items"
 msgid "Sent as written, without anything that runs or tracks. Pictures come from their web address, and recipients' programs decide whether to load them. A message you write shows a simpler copy of this signature; if you edit it there, that copy is sent instead."
 msgstr "Verzonden zoals geschreven, zonder iets dat wordt uitgevoerd of u volgt. Afbeeldingen komen van hun webadres, en de programma's van de ontvangers bepalen of ze worden geladen. Een bericht dat u schrijft, toont een eenvoudigere kopie van deze handtekening; als u die daar bewerkt, wordt die kopie in plaats daarvan verzonden."
 
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Sent only over HTTPS to this calendar's server. If your provider requires an app password, use it here."
+msgstr ""
+
 #. name
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -18089,6 +18176,11 @@ msgstr "In plaats daarvan aanmelden met uw identiteitsprovider (OAuth 2.0)"
 #, fuzzy
 msgid "Sign with"
 msgstr "Ondertekenen met"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Sign-in"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/account_setup/oauth_settings.rs
@@ -19214,6 +19306,11 @@ msgstr "Die agenda is een kopie van een agenda op het web: hij blijft waar hij i
 msgid "That calendar is kept by an account's server already."
 msgstr "Die agenda wordt al bewaard door de server van een account."
 
+#. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "That calendar is no longer subscribed."
+msgstr ""
+
 #. what a command says
 #: crates/engine/src/cmd/calendar_subscribed.rs
 #, fuzzy
@@ -19413,6 +19510,11 @@ msgid "The .pst file has {what} to import; nothing was imported"
 msgstr "Het .pst-bestand heeft {what} om te importeren; er werd niets geïmporteerd"
 
 #. interface
+#: crates/ui-egui/src/dav_job.rs
+msgid "The CalDAV server didn't accept an event change: {error}"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
 msgid "The DNS records of {domain} name {hosts} as its mail server, which isn't in your address's own domain."
@@ -19582,15 +19684,19 @@ msgstr "De server van het account maakt deze aan wanneer de vergadering wordt ve
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
-#, fuzzy
-msgid "The address doesn't lead to calendars or contacts. Check it in Change…."
-msgstr "Het adres leidt niet naar agenda's of contactpersonen. Controleer het via Wijzigen…."
+msgid "The address doesn't lead to calendars or contacts. Check it in File › Options."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/check_names.rs
 #, fuzzy
 msgid "The address list has more people of that name than it shows: type more of it to find one not listed."
 msgstr "De adreslijst bevat meer personen met die naam dan ze toont: typ meer van de naam om iemand te vinden die niet vermeld staat."
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "The address may contain a private token and is kept out of mailbox files."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dialogs.rs
@@ -21427,6 +21533,11 @@ msgid "The sign-in was declined."
 msgstr "De aanmelding is geweigerd."
 
 #. interface
+#: crates/ui-egui/src/subscribed.rs
+msgid "The sign-in was saved, but MailCraft couldn't queue a calendar update."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/files.rs
 #, fuzzy
 msgid "The signature changed while the signature file picker was open."
@@ -22510,6 +22621,11 @@ msgstr "Deze lijst meldt af op een eigen pagina, bij {host}. Die opent in uw bro
 #, fuzzy
 msgid "This list's page isn't one that can be opened."
 msgstr "De pagina van deze lijst kan niet worden geopend."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "This local account has no mail sign-in; calendar servers need their own password."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/account_setup/exchange.rs
@@ -23849,7 +23965,7 @@ msgid "Use {address}"
 msgstr "{address} gebruiken"
 
 #. interface
-#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs crates/ui-egui/src/dav_settings.rs
+#: crates/ui-egui/src/account_setup.rs crates/ui-egui/src/account_setup/exchange.rs crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "User name"
 msgstr "Gebruikersnaam"
@@ -25186,6 +25302,26 @@ msgid "a Zimbra account's server, address and user name can't be changed once it
 msgstr "de server, het adres en de gebruikersnaam van een Zimbra-account kunnen niet worden gewijzigd zodra de e-mail hier is: verwijder het en voeg het andere toe"
 
 #. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "a calendar event is missing its original version"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "a calendar event is missing its safe resource address or ETag"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "a calendar event to create is no longer here"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "a calendar event to update is no longer here"
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs
 #, fuzzy
 msgid "a calendar named \"{name}\" already exists"
@@ -25629,6 +25765,11 @@ msgstr "een identiteitsprovider die zichzelf noemt als hij je terugstuurt, heeft
 msgid "an online archive stays under its mailbox: move that account"
 msgstr "een onlinearchief blijft onder het postvak: verplaats dat account"
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "an updated calendar resource no longer contains its event"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
@@ -25854,6 +25995,11 @@ msgstr "vervaldatum"
 msgid "each Bcc recipient gets a message of their own"
 msgstr "elke BCC-ontvanger krijgt een eigen bericht"
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "editing existing CalDAV events is unavailable in this build"
+msgstr ""
+
 #. why a mail server couldn't be used
 #: crates/net/src/lib.rs crates/net/src/sync.rs crates/proto/src/imap/password.rs
 #, fuzzy
@@ -25877,6 +26023,11 @@ msgstr "voer de client-id in die bij uw identiteitsprovider voor MailCraft is ge
 #, fuzzy
 msgid "enter your identity provider's address (its issuer)"
 msgstr "voer het adres van uw identiteitsprovider in (de uitgever)"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "events in one CalDAV resource have inconsistent ETags"
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/reading/remote.rs
@@ -26563,6 +26714,11 @@ msgid "no account keeps a window of mail on this computer"
 msgstr "geen account bewaart slechts een periode van zijn e-mail op deze computer"
 
 #. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "no account with a calendar server"
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/auto_replies.rs
 #, fuzzy
 msgid "no account with id {account}"
@@ -27126,6 +27282,11 @@ msgstr "sla de handtekening die wordt bewerkt eerst op of sluit die"
 msgid "save the mailbox to a file first: the switch keeps a copy of it beside that file"
 msgstr "sla het postvak eerst op in een bestand: bij het overschakelen blijft een kopie ervan naast dat bestand"
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "save this mailbox before editing events from a CalDAV server"
+msgstr ""
+
 #. why a command can't run
 #: crates/engine/src/cmd/view.rs
 #, fuzzy
@@ -27484,6 +27645,16 @@ msgid "the .pst file's reader stopped before it was done"
 msgstr "de lezer van het .pst-bestand stopte voordat die klaar was"
 
 #. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the CalDAV calendar is no longer configured"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the CalDAV server does not allow changes to this calendar"
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/ews_mail.rs
 #, fuzzy
 msgid "the Inbox of this account hasn't been read yet"
@@ -27607,6 +27778,11 @@ msgstr "de agenda „{calendar}” op deze computer"
 #, fuzzy
 msgid "the calendar is gone"
 msgstr "de agenda is verdwenen"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the calendar server settings changed while the upload was in progress"
+msgstr ""
 
 #. what a command says
 #: crates/engine/src/import_pst.rs
@@ -28175,6 +28351,11 @@ msgstr "het onlinearchief heeft wijzigingen die de server nog niet hebben bereik
 #, fuzzy
 msgid "the online archive has changes that haven't reached the server yet: Send/Receive first, then say it is kept in Exchange Online"
 msgstr "het onlinearchief heeft wijzigingen die de server nog niet hebben bereikt: eerst Verzenden/ontvangen, dan aangeven dat het in Exchange Online staat"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the original calendar resource is unavailable; synchronize it again before editing"
+msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/quote_edit.rs
@@ -29333,6 +29514,11 @@ msgstr "typ een adres, zoals naam@example.org, of een domein, zoals @example.org
 #, fuzzy
 msgid "unexpected server response: {reason}"
 msgstr "onverwacht antwoord van de server: {reason}"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "unsupported operation in a CalDAV resource"
+msgstr ""
 
 #. what a command says
 #: crates/model/src/oauth.rs
@@ -31815,6 +32001,22 @@ msgstr "−Bin"
 #, fuzzy
 msgid "−Lines"
 msgstr "−Regels"
+
+#, fuzzy
+#~ msgid "Apply Uploaded Calendar and Contacts Changes"
+#~ msgstr "Geüploade agenda- en contactenwijzigingen toepassen"
+
+#, fuzzy
+#~ msgid "Calendar and Contacts Changes to Send"
+#~ msgstr "Te verzenden agenda- en contactenwijzigingen"
+
+#, fuzzy
+#~ msgid "Changes to calendars and contacts on a server are not sent yet in this version."
+#~ msgstr "Wijzigingen in agenda's en contacten op een server worden in deze versie nog niet verzonden."
+
+#, fuzzy
+#~ msgid "The address doesn't lead to calendars or contacts. Check it in Change…."
+#~ msgstr "Het adres leidt niet naar agenda's of contactpersonen. Controleer het via Wijzigen…."
 
 #, fuzzy
 #~ msgid "Automatic replies are kept on the mail server, and MailCraft can set them only for accounts that sign in with Microsoft so far: IMAP has no standard way to set them (Sieve vacation replies may come later)"

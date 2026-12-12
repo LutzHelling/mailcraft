@@ -10,8 +10,8 @@
 //! token or change tag kept at the last complete read, and what is here already (by address and
 //! ETag), so that only what is new or changed is fetched, and a read that stopped short goes on
 //! where it stopped. `sync.applyDav`
-//! takes the answer in: the calendars of the account's homes (each a calendar here, read-only until
-//! changes are sent up, D6) and each collection's changed resources. A resource is one `VCALENDAR`;
+//! takes the answer in: the calendars of the account's homes (each a calendar here with the
+//! server-declared rights, D6) and each collection's changed resources. A resource is one `VCALENDAR`;
 //! `mailcraft_ical` reads it into events (a single event, or a series with the days it skips and
 //! its changed occurrences as events of their own, as for a subscribed calendar), each kept under
 //! the resource's address and ETag (`Origin::id`, `Origin::change_key`; a changed occurrence under
@@ -29,26 +29,23 @@
 //! ([`DavRead::members`](mailcraft_model::DavRead::members)) that doesn't name it; a calendar only
 //! when a whole listing of the homes doesn't. A read that stopped short, a time range, a
 //! recurrence worked out here or a document that isn't a whole calendar never removes anything.
-//! Where the server's copy and a change here meet, the server's wins (v1): nothing here is
-//! changed yet, so nothing waits.
+//! A change the server said it took stays here until a read shows it, so an older answer cannot
+//! immediately undo it.
 //!
 //! The commands are the host's, never an agent's, and ship switched off (`MAILCRAFT_DAV=1`).
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 use mailcraft_model::dav_down::{MAX_ACCOUNT_RESOURCES, MAX_ACCOUNT_TEXT, MAX_CHANGES, MAX_KNOWN, MAX_READ, MAX_RESOURCES};
-use mailcraft_model::remote::MAX_KEY;
+use mailcraft_model::remote::{EventChangeKind, EventOp, MAX_EVENT_OPS, MAX_KEY};
 use mailcraft_model::{
-    Calendar, DavAsk, DavAskCollection, DavChange, DavCollectionState, DavDownload, DavKnown, DavListing, DavProblem, DavRead, DavReadState,
-    DavServer, Event, Id, Origin, Rights, origin_of,
+    Calendar, DavAsk, DavAskCollection, DavChange, DavChanges, DavCollectionState, DavDownload, DavKnown, DavListing, DavProblem, DavRead,
+    DavReadState, DavServer, DavUploaded, DavWrite, DavWriteKind, Event, Id, Origin, Rights, origin_of,
 };
 use serde_json::{Value, json};
 
 use super::{bad, fail};
 use crate::{CmdError, CmdResult, CommandSpec, Session};
-
-/// What the commands that send changes up say while they have nothing to do yet.
-const NOT_YET: &str = "Changes to calendars and contacts on a server are not sent yet in this version.";
 
 /// A look at the account's calendars (which it has) is repeated after this many seconds.
 const RELIST_AFTER: i64 = 3_600;
@@ -92,13 +89,13 @@ pub fn specs() -> Vec<CommandSpec> {
             .pure()
             .params(r#"{"result": DavDownload} — takes in what a host read from a calendar server: the calendars its homes list, and each collection's changed or gone resources. Refused, and nothing taken in, when the download was read under settings that have changed since. Answers {"added", "updated", "removed", "calendars", "skipped", "problem", "wait"}."#)
             .when(super::dav_account::switched_on),
-        CommandSpec::new("sync.davChanges", "Calendar and Contacts Changes to Send", "Send / Receive", changes)
+        CommandSpec::new("sync.davChanges", "CalDAV Event Changes to Send", "Send / Receive", changes)
             .pure()
-            .params(r#"{"account"?: number} — answers what was changed here that a host should send to an account's calendar and contacts server. Not built yet: it refuses."#)
+            .params(r#"{"account": number} — changes to calendar events the host should send to this account's CalDAV server, grouped by resource with ETag preconditions. Contacts are not included."#)
             .when(available),
-        CommandSpec::new("sync.applyDavUploaded", "Apply Uploaded Calendar and Contacts Changes", "Send / Receive", uploaded)
+        CommandSpec::new("sync.applyDavUploaded", "Apply Uploaded CalDAV Event Changes", "Send / Receive", uploaded)
             .pure()
-            .params(r#"{"result": DavUploaded} — takes in what a calendar and contacts server made of changes sent to it. Not built yet: it refuses."#)
+            .params(r#"{"result": DavUploaded} — takes in the results of CalDAV event writes, after checking the account settings have not changed."#)
             .when(super::dav_account::switched_on),
     ]
 }
@@ -115,12 +112,178 @@ fn available(s: &Session) -> Option<&'static str> {
     })
 }
 
-fn changes(_: &mut Session, _: &Value) -> CmdResult {
-    Err(fail(NOT_YET))
+fn changes(s: &mut Session, v: &Value) -> CmdResult {
+    let account = v.get("account").and_then(Value::as_u64).ok_or_else(|| bad("`account` (id) is required"))?;
+    let account_data = s.mailbox.account(account).ok_or_else(|| fail("no account with a calendar server"))?;
+    let server = account_data.dav.as_ref().ok_or_else(|| fail("no account with a calendar server"))?;
+    if server.calendar_homes.is_empty() {
+        return Err(fail("no account has a calendar server"));
+    }
+
+    let event_ops = super::remote::event_upload(s, account).map_err(|error| fail(error.to_string()))?;
+    let mut writes = Vec::new();
+    let mut resources: BTreeMap<(String, String), Vec<(EventOp, mailcraft_model::remote::EventChange)>> = BTreeMap::new();
+
+    for op in event_ops.ops.into_iter().take(MAX_EVENT_OPS) {
+        let change = s.mailbox.event_changes.iter().find(|change| {
+            change.account == account && change.event == op.event && change.kind == op.kind && change.remote == op.remote && change.token == op.token
+        });
+        let Some(change) = change else { continue };
+        if !matches!(op.kind, EventChangeKind::Create | EventChangeKind::Update | EventChangeKind::Delete) || op.of_occurrence() {
+            return Err(fail("CalDAV event responses and single-occurrence changes are not supported yet"));
+        }
+        let collection = op.calendar.clone();
+        ensure_writable_collection(s, account, &collection)?;
+        match op.kind {
+            EventChangeKind::Create => {
+                let event = s.mailbox.event(op.event).ok_or_else(|| fail("a calendar event to create is no longer here"))?;
+                let mut event = event.clone();
+                if event.uid.is_empty() {
+                    event.uid = format!("mailcraft-{}@mailcraft.local", event.id);
+                }
+                let raw =
+                    mailcraft_ical::write_in(&[&event], &[], &mailcraft_ical::WriteOptions { method: String::new(), now: s.now() }, Some(s.zone()));
+                writes.push(DavWrite {
+                    kind: DavWriteKind::Create,
+                    collection,
+                    name: format!("mailcraft-{}", op.token),
+                    raw: Some(raw),
+                    ops: vec![op],
+                    ..Default::default()
+                });
+            }
+            EventChangeKind::Update | EventChangeKind::Delete => {
+                let href = op.remote.clone();
+                if !within(&collection, &href) || op.change_key.is_empty() {
+                    return Err(fail("a calendar event is missing its safe resource address or ETag"));
+                }
+                resources.entry((collection, href)).or_default().push((op, change.clone()));
+            }
+            EventChangeKind::Respond | EventChangeKind::Forward => return Err(fail("CalDAV event responses are not supported yet")),
+        }
+    }
+
+    for ((collection, href), changes) in resources {
+        let raw = cached_resource(s, account, &href)?;
+        let mut pairs = Vec::new();
+        let mut removals = Vec::new();
+        let mut ops = Vec::with_capacity(changes.len());
+        let mut etag = String::new();
+        for (op, change) in changes {
+            if !etag.is_empty() && etag != op.change_key {
+                return Err(fail("events in one CalDAV resource have inconsistent ETags"));
+            }
+            etag.clone_from(&op.change_key);
+            let Some(before) = change.base.as_deref() else {
+                return Err(fail("a calendar event is missing its original version"));
+            };
+            match op.kind {
+                EventChangeKind::Update => {
+                    let after = s.mailbox.event(op.event).ok_or_else(|| fail("a calendar event to update is no longer here"))?;
+                    pairs.push((before.clone(), after.clone()));
+                }
+                EventChangeKind::Delete => removals.push(before.clone()),
+                _ => return Err(fail("unsupported operation in a CalDAV resource")),
+            }
+            ops.push(op);
+        }
+        let updates: Vec<mailcraft_ical::EventUpdate<'_>> =
+            pairs.iter().map(|(before, after)| mailcraft_ical::EventUpdate { before, after }).collect();
+        let removals: Vec<mailcraft_ical::EventRemoval<'_>> =
+            removals.iter().map(|event| mailcraft_ical::EventRemoval { event, series: event.recurrence.is_some() }).collect();
+        let rewritten = mailcraft_ical::rewrite_resource(
+            &raw,
+            &updates,
+            &removals,
+            &mailcraft_ical::WriteOptions { method: String::new(), now: s.now() },
+            Some(s.zone()),
+        )
+        .map_err(|error| fail(format!("the calendar resource cannot be safely rewritten ({error:?})")))?;
+        let (kind, raw) = match rewritten {
+            Some(raw) => (DavWriteKind::Replace, Some(raw)),
+            None if updates.is_empty() => (DavWriteKind::Delete, None),
+            None => return Err(fail("an updated calendar resource no longer contains its event")),
+        };
+        writes.push(DavWrite { kind, collection, href, etag, raw, ops, ..Default::default() });
+    }
+
+    let server_id = server.identity(&account_data.email);
+    serde_json::to_value(DavChanges {
+        account,
+        email: account_data.email.trim().to_string(),
+        server: server_id,
+        generation: s.dav_generation.get(&account).copied().unwrap_or(0),
+        writes,
+    })
+    .map_err(|error| fail(error.to_string()))
 }
 
-fn uploaded(_: &mut Session, _: &Value) -> CmdResult {
-    Err(fail(NOT_YET))
+fn ensure_writable_collection(s: &Session, account: Id, href: &str) -> Result<(), crate::CmdError> {
+    let server = s.mailbox.account(account).and_then(|a| a.dav.as_ref()).ok_or_else(|| fail("no account has a calendar server"))?;
+    let Some(state) = server.collections.iter().find(|collection| collection.href == href && !collection.contacts) else {
+        return Err(fail("the CalDAV calendar is no longer configured"));
+    };
+    if state.read_only
+        || !s.mailbox.calendars.iter().any(|calendar| calendar.origin.account == account && calendar.origin.id == href && calendar.rights.can_edit())
+    {
+        return Err(fail("the CalDAV server does not allow changes to this calendar"));
+    }
+    Ok(())
+}
+
+fn cached_resource(s: &Session, account: Id, href: &str) -> Result<String, crate::CmdError> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let file = s.path.as_deref().ok_or_else(|| fail("save this mailbox before editing events from a CalDAV server"))?;
+        crate::dav_raw::read(file, account, href)
+            .ok_or_else(|| fail("the original calendar resource is unavailable; synchronize it again before editing"))
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let _ = (s, account, href);
+        Err(fail("editing existing CalDAV events is unavailable in this build"))
+    }
+}
+
+fn uploaded(s: &mut Session, v: &Value) -> CmdResult {
+    let raw = v.get("result").cloned().ok_or_else(|| bad("`result` is required"))?;
+    let mut result: DavUploaded = serde_json::from_value(raw)
+        .map_err(|error| bad(format!("`result`: {}", error.to_string().chars().filter(|c| !c.is_control()).take(200).collect::<String>())))?;
+    let Some(account) = s.mailbox.account(result.account) else { return Err(fail("no account has a calendar server")) };
+    let Some(server) = account.dav.as_ref() else { return Err(fail("no account has a calendar server")) };
+    if result.email.trim().is_empty() {
+        result.email = account.email.trim().to_string();
+    }
+    if result.uploaded.email.trim().is_empty() {
+        result.uploaded.email = account.email.trim().to_string();
+    }
+    if result.email.trim() != account.email.trim()
+        || result.uploaded.email.trim() != account.email.trim()
+        || result.server != server.identity(&account.email)
+        || result.generation != s.dav_generation.get(&result.account).copied().unwrap_or(0)
+        || result.uploaded.account != result.account
+        || result.uploaded.outcomes.len() > MAX_EVENT_OPS
+    {
+        return Err(fail("the calendar server settings changed while the upload was in progress"));
+    }
+    let applied = super::remote::apply_event_outcomes(s, &result.uploaded).map_err(|error| fail(error.to_string()))?;
+    for outcome in &result.uploaded.outcomes {
+        if outcome.result == mailcraft_model::remote::EventResult::Done
+            && matches!(outcome.op.kind, EventChangeKind::Create | EventChangeKind::Update)
+            && s.mailbox.event(outcome.op.event).is_some_and(|event| event.origin.account == result.account)
+        {
+            s.mailbox.event_mut(outcome.op.event)?.origin.change_key.clear();
+        }
+    }
+    Ok(json!({
+        "done": applied.done,
+        "failed": applied.failed,
+        "refused": applied.refused,
+        "waiting": applied.waiting,
+        "problem": result.problem,
+        "wait": result.wait,
+        "messages": applied.messages,
+    }))
 }
 
 /// The account has no calendar server any more, or another one: what the old one gave goes (its
@@ -295,6 +458,10 @@ struct Took {
     skipped: usize,
     /// Something found no room here (events, their text, or a calendar).
     full: bool,
+    /// An upload the server said it took was not present in the following reads.
+    server_errors: bool,
+    /// Specific, safe-to-show reasons for a server error.
+    messages: Vec<String>,
 }
 
 /// Whether `href` is a resource inside `collection` on the same origin: the collection's address
@@ -331,12 +498,19 @@ fn apply(s: &mut Session, v: &Value) -> CmdResult {
     let download: DavDownload = serde_json::from_value(download).map_err(|_| bad("`result` is not what a calendar server's read brings"))?;
     let took = take_in(s, &download)?;
     // (What the engine found full is said, unless the host has something worse to say.)
-    let problem = if took.full && matches!(download.problem, DavProblem::None | DavProblem::Limits) { DavProblem::Full } else { download.problem };
+    let problem = if took.server_errors && matches!(download.problem, DavProblem::None | DavProblem::Limits) {
+        DavProblem::ServerErrors
+    } else if took.full && matches!(download.problem, DavProblem::None | DavProblem::Limits) {
+        DavProblem::Full
+    } else {
+        download.problem
+    };
     Ok(json!({
         "added": took.added, "updated": took.updated, "removed": took.removed, "calendars": took.calendars,
         "skipped": took.skipped.saturating_add(download.skipped as usize),
         "problem": serde_json::to_value(problem).unwrap_or(Value::Null),
         "wait": download.wait.min(600),
+        "messages": took.messages,
     }))
 }
 
@@ -391,7 +565,14 @@ fn take_in(s: &mut Session, download: &DavDownload) -> Result<Took, CmdError> {
         .values()
         .filter(|e| e.origin.account == account && !e.origin.id.is_empty())
         .fold(Room::default(), |r, e| Room { total: r.total.saturating_add(1), text: r.text.saturating_add(text_size(e)) });
-    let pending: HashSet<Id> = s.mailbox.event_changes.iter().map(|c| c.event).collect();
+    let mut pending: HashSet<Id> = s.mailbox.event_changes.iter().map(|c| c.event).collect();
+    pending.extend(
+        s.mailbox
+            .event_checks
+            .iter()
+            .filter(|check| check.account == account && matches!(check.kind, EventChangeKind::Create | EventChangeKind::Update))
+            .map(|check| check.event),
+    );
     let mut reads = 0usize;
     let mut done: HashSet<&str> = HashSet::new();
     for read in &download.collections {
@@ -417,7 +598,7 @@ fn take_in(s: &mut Session, download: &DavDownload) -> Result<Took, CmdError> {
             took.skipped += 1;
             continue;
         };
-        let to = Target { account, calendar, collection: &state.href, now, pending: &pending };
+        let to = Target { account, calendar, collection: &state.href, now, pending: &mut pending };
         let read_in = take_read(s, to, read, &offset_at, &mut docs, &mut room, &mut took);
         changed |= read_in.changed;
         // The state moves with what was taken in, and only when all of it was: a change that
@@ -451,7 +632,7 @@ fn take_in(s: &mut Session, download: &DavDownload) -> Result<Took, CmdError> {
     Ok(took)
 }
 
-/// The calendars the homes list: each is one here, read-only. Whether anything changed. A
+/// The calendars the homes list: permissions follow the server's privilege response. Whether anything changed. A
 /// calendar the server no longer lists goes only when the listing is whole: it said it went to
 /// its end, nothing was capped, and every calendar in it was taken in here.
 fn take_listing(
@@ -486,6 +667,13 @@ fn take_listing(
             .map(|d| d.collections.iter().filter(|c| !c.contacts && !keep.contains(c.href.as_str())).map(|c| c.href.clone()).collect())
             .unwrap_or_default();
         let pending: HashSet<Id> = s.mailbox.event_changes.iter().map(|c| c.event).collect();
+        let pending_resources: HashSet<String> = s
+            .mailbox
+            .event_changes
+            .iter()
+            .filter(|change| change.account == account && change.kind == EventChangeKind::Delete && !change.remote.is_empty())
+            .map(|change| resource_of(&change.remote).to_string())
+            .collect();
         for href in gone {
             let ids: HashSet<Id> = s.mailbox.calendars.iter().filter(|c| c.origin.account == account && c.origin.id == href).map(|c| c.id).collect();
             // (Only what the server gave goes, as when the server is put away: anything else in
@@ -498,7 +686,7 @@ fn take_listing(
                 .map(|e| e.id)
                 .collect();
             // (A calendar with something in it that waits to be sent stays until that is settled.)
-            if events.iter().any(|e| pending.contains(e)) {
+            if events.iter().any(|e| pending.contains(e)) || pending_resources.contains(&href) {
                 continue;
             }
             for event in events {
@@ -568,8 +756,9 @@ fn take_listing(
             Some(at) => {
                 if let Some(c) = mailbox.calendars.get_mut(at) {
                     let color = item.color.unwrap_or(c.color);
-                    if (&c.name, c.color, c.rights) != (&name, color, Rights::Read) {
-                        (c.name, c.color, c.rights) = (name.clone(), color, Rights::Read);
+                    let rights = if item.read_only { Rights::Read } else { Rights::Edit };
+                    if (&c.name, c.color, c.rights) != (&name, color, rights) {
+                        (c.name, c.color, c.rights) = (name.clone(), color, rights);
                         took.calendars += 1;
                     }
                 }
@@ -578,7 +767,8 @@ fn take_listing(
                 let color = item.color.unwrap_or_else(|| super::calendar::next_color(mailbox));
                 let id = mailbox.alloc_id();
                 let origin = Origin { account, id: item.href.clone(), ..Default::default() };
-                mailbox.calendars.push(Calendar { id, name, color, visible: true, origin, rights: Rights::Read, ..Default::default() });
+                let rights = if item.read_only { Rights::Read } else { Rights::Edit };
+                mailbox.calendars.push(Calendar { id, name, color, visible: true, origin, rights, ..Default::default() });
                 took.calendars += 1;
             }
             None => took.skipped += 1,
@@ -613,7 +803,7 @@ struct Target<'a> {
     collection: &'a str,
     now: i64,
     /// The events with something that waits to be sent: never changed or removed by a read.
-    pending: &'a HashSet<Id>,
+    pending: &'a mut HashSet<Id>,
 }
 
 /// What taking in one read came to.
@@ -642,6 +832,13 @@ fn take_read(
 ) -> ReadIn {
     let Target { account, calendar, collection, now, pending } = to;
     let owner = s.mailbox.account(account).map(|a| a.email.trim().to_string()).unwrap_or_default();
+    let pending_resources: HashSet<String> = s
+        .mailbox
+        .event_changes
+        .iter()
+        .filter(|change| change.account == account && change.kind == EventChangeKind::Delete && !change.remote.is_empty())
+        .map(|change| resource_of(&change.remote).to_string())
+        .collect();
     // What is here of this collection, by key, and the keys of each resource (so that a change
     // looks at its own resource's and not at all).
     let mut here: HashMap<String, Id> = HashMap::new();
@@ -654,10 +851,16 @@ fn take_read(
     }
     let before = (took.added, took.updated, took.removed);
     let mut all = read.changes.len() <= MAX_CHANGES;
+    let mut checks_changed = false;
     let mut named: HashSet<&str> = HashSet::new();
     for change in read.changes.iter().take(MAX_CHANGES) {
         if !within(collection, &change.href) {
             took.skipped += 1;
+            continue;
+        }
+        if pending_resources.contains(&change.href) {
+            took.skipped += 1;
+            all = false;
             continue;
         }
         named.insert(change.href.as_str());
@@ -681,6 +884,44 @@ fn take_read(
             let written = raw.lines().filter(|l| l.trim().eq_ignore_ascii_case("BEGIN:VEVENT")).count();
             whole = parsed <= MAX_PER_RESOURCE && fresh.len() == parsed && parsed >= written;
         }
+        let mut partly = false;
+        for (key, event) in &fresh {
+            let Some(at) = s.mailbox.event_checks.iter().position(|check| {
+                check.account == account && check.remote == *key && matches!(check.kind, EventChangeKind::Create | EventChangeKind::Update)
+            }) else {
+                continue;
+            };
+            let Some(check) = s.mailbox.event_checks.get(at).cloned() else { continue };
+            let differs = super::remote::not_shown(&check.fields, event, offset_at);
+            if differs.is_empty() {
+                s.mailbox.event_checks.remove(at);
+                checks_changed = true;
+                if !s.mailbox.event_changes.iter().any(|change| change.event == check.event) {
+                    pending.remove(&check.event);
+                }
+                continue;
+            }
+            let Some(current) = s.mailbox.event_checks.get_mut(at) else { continue };
+            current.tries = current.tries.saturating_add(1);
+            checks_changed = true;
+            if current.tries < mailcraft_model::remote::MAX_CHECK_TRIES {
+                pending.insert(check.event);
+                partly = true;
+                all = false;
+                took.skipped += 1;
+            } else {
+                s.mailbox.event_checks.remove(at);
+                if !s.mailbox.event_changes.iter().any(|change| change.event == check.event) {
+                    pending.remove(&check.event);
+                }
+                took.server_errors = true;
+                let message = "The calendar server kept returning the old event after accepting an update; MailCraft restored the server's version.";
+                if !took.messages.iter().any(|existing| existing.as_str() == message) {
+                    took.messages.push(message.to_string());
+                }
+                log::warn!("calendar: an uploaded CalDAV event change was not present in repeated reads");
+            }
+        }
         let old: Vec<(String, Id)> =
             of_resource.get(change.href.as_str()).into_iter().flatten().filter_map(|k| here.get(k).map(|i| (k.clone(), *i))).collect();
         let new_keys: HashSet<String> = fresh.iter().map(|(k, _)| k.clone()).collect();
@@ -698,7 +939,6 @@ fn take_read(
         // (When its events end, for the documents' room: a series is as late as can be.)
         let end = fresh.iter().map(|(_, e)| if e.recurrence.is_some() { i64::MAX } else { e.instants(offset_at).1 }).max().unwrap_or(i64::MIN);
         let gives = !fresh.is_empty();
-        let mut partly = false;
         for (key, mut event) in fresh {
             event.calendar = calendar;
             event.origin = Origin {
@@ -812,7 +1052,7 @@ fn take_read(
             read_in.retain(|href, r| r.collection != collection || present.contains(href.as_str()));
         }
     }
-    ReadIn { changed: (took.added, took.updated, took.removed) != before, all }
+    ReadIn { changed: checks_changed || (took.added, took.updated, took.removed) != before, all }
 }
 
 /// Remembers a resource read in that no event here can be told by: one without an ETag (so that

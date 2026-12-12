@@ -2873,7 +2873,7 @@ struct Checked {
 
 /// What of an event as a server has it (`theirs`) is not as it was `sent`: empty when the server
 /// shows what it was told.
-fn not_shown(sent: &EventFields, theirs: &Event, offset_at: &dyn Fn(Timestamp) -> i32) -> Vec<&'static str> {
+pub(super) fn not_shown(sent: &EventFields, theirs: &Event, offset_at: &dyn Fn(Timestamp) -> i32) -> Vec<&'static str> {
     let have = fields_of(theirs, offset_at);
     let mut differs = Vec::new();
     if sent.time.is_some_and(|time| have.time != Some(time)) {

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! An account's calendar and contacts servers (CalDAV and CardDAV, #209, spec C4): the settings
 //! ([`DavServer`], `Account::dav`) and the commands that set and clear them, and the host's side of
-//! a synchronisation, which for now only refuses ([`super::dav_sync`]).
+//! calendar synchronization and event writes ([`super::dav_sync`]).
 //!
 //! The engine asks nothing of any server. `account.davSet` checks the settings as text, as
 //! `account.edit` does an Exchange server's, and keeps them; nothing is sent until a host with
@@ -10,8 +10,8 @@
 //! never a setting: the window holds it, per origin ([`DavServer::origins`]), and never lends one
 //! origin's to another.
 //!
-//! Everything here ships switched off ([`Session::dav_enabled`], read by the host from
-//! `MAILCRAFT_DAV=1`) until the feature is ready.
+//! The feature ships switched off ([`Session::dav_enabled`], read by the host from
+//! `MAILCRAFT_DAV=1`).
 
 use mailcraft_model::{Account, DavServer};
 use serde_json::{Value, json};
@@ -21,10 +21,10 @@ use crate::{CmdError, CmdResult, CommandSpec, Session, p};
 
 pub fn specs() -> Vec<CommandSpec> {
     vec![
-        CommandSpec::new("account.davSet", "Calendar and Contacts Server", "File › Info", set)
+        CommandSpec::new("account.davSet", "Calendar and Contacts Server", "File › Options", set)
             .params(r#"{"id": number (an account), "calendarHomes"?: [string] (the https:// addresses of its CalDAV homes, at most 8), "contactHomes"?: [string] (its CardDAV homes), "username"?: string (the name that signs in; empty: the account's address), "trusted"?: string (the SHA-256 fingerprint of the one certificate trusted for these servers besides the system's), "separatePassword"?: bool (the password for them is not the account's own)} — keeps where the account's calendars and contacts are. Checked as text only: https, no user name in an address, not Microsoft's or Google's; nothing is sent. The password is never a setting: it is held per origin, and never borrowed from another. Another home, user name or certificate is another server: what was kept of the old one (each collection's sync state) is forgotten. Answers {"id", "origins": number, "changedServer": bool}"#)
             .when(switched_on),
-        CommandSpec::new("account.davOff", "Stop Using Calendar and Contacts Server", "File › Info", off)
+        CommandSpec::new("account.davOff", "Stop Using Calendar and Contacts Server", "File › Options", off)
             .params(r#"{"id": number (an account)} — forgets where the account's calendars and contacts server is and what was kept of its collections; nothing is sent and nothing is removed from the server. Answers {"id", "off": bool (the account had one)}"#),
     ]
 }

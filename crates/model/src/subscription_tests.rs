@@ -15,6 +15,19 @@ fn https_and_webcal_addresses_are_taken_as_https() {
 }
 
 #[test]
+fn basic_credentials_are_bounded_and_reject_header_injection() {
+    assert!(valid_credentials("", ""));
+    assert!(valid_credentials("owner@example.test", "app-password:with-colon"));
+    assert!(!valid_credentials("owner:other@example.test", "password"));
+    assert!(!valid_credentials("owner@example.test\r\nX-Injected: yes", "password"));
+    assert!(!valid_credentials("owner@example.test", "password\nX-Injected: yes"));
+    assert!(!valid_credentials(&"u".repeat(MAX_USERNAME + 1), "password"));
+    assert!(!valid_credentials("owner@example.test", &"p".repeat(MAX_PASSWORD + 1)));
+    assert!(!valid_credentials("owner@example.test", ""));
+    assert!(!valid_credentials("", "password"));
+}
+
+#[test]
 fn what_is_not_taken_says_why() {
     assert_eq!(check_address("  "), Err(AddressProblem::Empty));
     assert_eq!(check_address("http://cal.example.org/x.ics"), Err(AddressProblem::Plain));
@@ -79,6 +92,7 @@ fn failures_are_kept_as_codes_and_read_back() {
         Failure::Address,
         Failure::NotPublic,
         Failure::TooManyRedirects,
+        Failure::Credentials,
         Failure::Status(404),
         Failure::TooLarge,
         Failure::TimedOut,

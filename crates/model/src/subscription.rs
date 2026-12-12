@@ -23,6 +23,9 @@ use crate::Id;
 
 /// Longest address that is taken, in bytes.
 pub const MAX_ADDRESS: usize = 2_048;
+/// Bounds on credentials supplied for an authenticated Internet Calendar.
+pub const MAX_USERNAME: usize = 1_024;
+pub const MAX_PASSWORD: usize = 4_096;
 /// Shortest and longest time between two looks, in minutes (a quarter of an hour, a day), and
 /// the usual one.
 pub const MIN_INTERVAL: u32 = 15;
@@ -39,6 +42,20 @@ pub const MAX_TEXT: usize = 8 * 1024 * 1024;
 pub const MAX_VALIDATOR: usize = 256;
 /// Where a subscribed calendar is listed.
 pub const GROUP: &str = "Other Calendars";
+
+/// Whether credentials can be represented safely in an HTTP Basic Authorization header.
+pub fn valid_credentials(username: &str, password: &str) -> bool {
+    if username.is_empty() && password.is_empty() {
+        return true;
+    }
+    !username.is_empty()
+        && !password.is_empty()
+        && username.len() <= MAX_USERNAME
+        && password.len() <= MAX_PASSWORD
+        && !username.contains(':')
+        && !username.chars().any(char::is_control)
+        && !password.chars().any(char::is_control)
+}
 
 /// What the mailbox keeps of a subscribed calendar (everything but its address).
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -113,6 +130,8 @@ pub enum Failure {
     /// The address is this computer's, or of a network that is not the public internet.
     NotPublic,
     TooManyRedirects,
+    /// The user name and password cannot safely be sent as HTTP Basic credentials.
+    Credentials,
     /// The server answered something other than the file (401, 403, 404, 5xx...).
     Status(u16),
     TooLarge,
@@ -133,6 +152,7 @@ impl Failure {
             Failure::Address => "address".into(),
             Failure::NotPublic => "notPublic".into(),
             Failure::TooManyRedirects => "redirects".into(),
+            Failure::Credentials => "credentials".into(),
             Failure::Status(status) => format!("status:{status}"),
             Failure::TooLarge => "tooLarge".into(),
             Failure::TimedOut => "timedOut".into(),
@@ -148,6 +168,7 @@ impl Failure {
             "address" => Failure::Address,
             "notPublic" => Failure::NotPublic,
             "redirects" => Failure::TooManyRedirects,
+            "credentials" => Failure::Credentials,
             "tooLarge" => Failure::TooLarge,
             "timedOut" => Failure::TimedOut,
             "packed" => Failure::Packed,
@@ -163,6 +184,7 @@ impl Failure {
             Failure::Address => "its address isn't one that calendars are read from".into(),
             Failure::NotPublic => "its address is on this computer or a private network".into(),
             Failure::TooManyRedirects => "its address led on to too many others".into(),
+            Failure::Credentials => "its sign-in details aren't valid".into(),
             Failure::Status(401 | 403) => format!("the server won't hand it out ({})", self.status()),
             Failure::Status(404 | 410) => format!("it is no longer there ({})", self.status()),
             Failure::Status(429) => "the server is being asked too often just now (429)".into(),
@@ -256,7 +278,9 @@ impl AddressProblem {
             AddressProblem::Plain => {
                 "MailCraft reads calendars over an encrypted connection only: an address starting with http:// is refused. Try the same address with https://."
             }
-            AddressProblem::UserInfo => "An address with a user name in it isn't taken: a calendar that needs a sign-in can't be subscribed to here.",
+            AddressProblem::UserInfo => {
+                "A user name or password doesn't belong in the address. Add the calendar first, then enter its sign-in in File › Info."
+            }
             AddressProblem::Malformed => "That doesn't look like a web address.",
         }
     }

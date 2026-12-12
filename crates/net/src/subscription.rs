@@ -8,8 +8,9 @@
 //!
 //! - only `https://` addresses (`webcal://` is read as `https://`); one with a user name in it,
 //!   or `http://`, is refused, and so is a redirect to anything but `https://`;
-//! - nothing that says who is asking: no cookie, no credentials, no referrer, the same plain user
-//!   agent as everything else in this crate. What is added is `If-None-Match` and
+//! - no cookie or referrer. [`fetch`] sends no credentials; [`fetch_with_credentials`] may send
+//!   HTTP Basic authorization, but only to the original HTTPS origin, never across a cross-origin
+//!   redirect. What is also added is `If-None-Match` and
 //!   `If-Modified-Since` with the marks the server gave for the copy taken before (a mark is
 //!   sent only to the host that gave it, and only when it is plain printable text);
 //! - the host's name is looked up here and every address of it must be on the public internet,
@@ -61,13 +62,31 @@ impl std::fmt::Debug for Fetched {
 /// let through), asking whether it changed since the copy that `etag` and `last_modified` mark
 /// (empty for none). Blocks, for [`PATIENCE`] at most, so a host calls it on a background thread.
 pub fn fetch(address: &str, etag: &str, last_modified: &str) -> Result<Fetched, Failure> {
-    fetch_with(address, etag, last_modified, &Reach::web(), &Limits { max_bytes: MAX_BYTES, patience: PATIENCE, ..Limits::default() })
+    fetch_with_credentials(address, "", "", etag, last_modified)
+}
+
+/// [`fetch`], with HTTP Basic credentials sent only to the address's original HTTPS origin.
+pub fn fetch_with_credentials(address: &str, username: &str, password: &str, etag: &str, last_modified: &str) -> Result<Fetched, Failure> {
+    fetch_with_credentials_at(
+        address,
+        username,
+        password,
+        etag,
+        last_modified,
+        &Reach::web(),
+        &Limits { max_bytes: MAX_BYTES, patience: PATIENCE, ..Limits::default() },
+    )
 }
 
 /// [`fetch`], as the outcome the engine takes in (`sync.applySubscription`). Never says anything
 /// of the address.
 pub fn look(address: &str, etag: &str, last_modified: &str) -> SubscriptionOutcome {
-    match fetch(address, etag, last_modified) {
+    look_with_credentials(address, "", "", etag, last_modified)
+}
+
+/// [`look`], with HTTP Basic credentials sent only to the address's original HTTPS origin.
+pub fn look_with_credentials(address: &str, username: &str, password: &str, etag: &str, last_modified: &str) -> SubscriptionOutcome {
+    match fetch_with_credentials(address, username, password, etag, last_modified) {
         Ok(Fetched::Changed { text, etag, last_modified }) => SubscriptionOutcome::Changed { text, etag, last_modified },
         Ok(Fetched::NotModified) => SubscriptionOutcome::NotModified,
         Err(failure) => {
@@ -106,14 +125,35 @@ fn conditions(etag: &str, last_modified: &str) -> String {
 
 /// [`fetch`], with the reach and the limits said.
 pub(crate) fn fetch_with(address: &str, etag: &str, last_modified: &str, reach: &Reach<'_>, limits: &Limits) -> Result<Fetched, Failure> {
+    fetch_with_credentials_at(address, "", "", etag, last_modified, reach, limits)
+}
+
+pub(crate) fn fetch_with_credentials_at(
+    address: &str,
+    username: &str,
+    password: &str,
+    etag: &str,
+    last_modified: &str,
+    reach: &Reach<'_>,
+    limits: &Limits,
+) -> Result<Fetched, Failure> {
     let deadline = Instant::now() + limits.patience;
     // One rule for the scheme (`webcal://` is `https://`, #1724) and the address checks: the model's.
     let checked = check_address(address).map_err(|_| Failure::Address)?;
+    if !mailcraft_model::subscription::valid_credentials(username, password) {
+        return Err(Failure::Credentials);
+    }
     let first = pictures::address(&checked.url).map_err(|_| Failure::Address)?;
     if !first.secure {
         return Err(Failure::Address);
     }
     let marks = conditions(etag, last_modified);
+    let authorization = if username.is_empty() {
+        String::new()
+    } else {
+        let token = mailcraft_charset::base64::STANDARD.encode(format!("{username}:{password}"));
+        format!("Authorization: Basic {token}\r\n")
+    };
     let mut at = first.clone();
     let mut left = limits.max_bytes;
     let (mut redirects, mut asked_again) = (0, false);
@@ -121,7 +161,15 @@ pub(crate) fn fetch_with(address: &str, etag: &str, last_modified: &str, reach: 
         // The marks are the first host's (and are only ever kept from it, above): nobody else is
         // told what it said about its file.
         let asking_back = !marks.is_empty() && at.host.eq_ignore_ascii_case(&first.host) && at.port == first.port;
-        let sent = Sent { accept: ACCEPT, extra: if asking_back { &marks } else { "" } };
+        let same_origin = at.host.eq_ignore_ascii_case(&first.host) && at.port == first.port;
+        let mut extra = String::new();
+        if same_origin {
+            extra.push_str(&authorization);
+        }
+        if asking_back {
+            extra.push_str(&marks);
+        }
+        let sent = Sent { accept: ACCEPT, extra: &extra };
         let answer = pictures::ask_with(&at, reach, limits, left, deadline, None, &sent, &pictures::Cancel::new()).map_err(failure)?;
         match answer.status {
             200 => {

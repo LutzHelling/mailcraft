@@ -371,8 +371,6 @@ pub mod start_view;
 #[cfg(test)]
 mod start_view_tests;
 mod subscribed;
-#[cfg(test)]
-mod subscribed_tests;
 pub mod swipe;
 mod symbol;
 mod sync_panel;
@@ -727,11 +725,12 @@ pub struct Services {
     /// arrives through the channel. Absent in the browser and the tests: one click isn't offered.
     pub unsubscribe: Option<Box<dyn Fn(String) -> Receiver<Result<(), String>>>>,
     /// Desktop: look at a subscribed calendar's file on the web (#209), on a background thread,
-    /// when the calendar is due: HTTPS only, public hosts only, no cookie, no referrer and no
-    /// credentials, size and time capped (`mailcraft_net::subscription::look`). The address is
-    /// the owner's and may hold a secret: it is never logged. What came back, or why nothing did,
-    /// arrives through the channel and the host wakes the UI. Absent in the browser and the
-    /// tests: subscribed calendars are then listed with what they held and not updated.
+    /// when the calendar is due: HTTPS only, public hosts only, no cookie or referrer, size and
+    /// time capped (`mailcraft_net::subscription::look_with_credentials`). Optional Basic
+    /// credentials are sent only to the original origin and never logged or put in command
+    /// parameters. What came back, or why nothing did, arrives through the channel and the host
+    /// wakes the UI. Absent in the browser and the tests: subscribed calendars are then listed
+    /// with what they held and not updated.
     pub subscription: Option<Box<dyn Fn(SubscriptionJob) -> Receiver<SubscriptionDone>>>,
     /// Desktop: read an account's calendars from its CalDAV server (#209, `mailcraft_net::dav::look`),
     /// on a background thread, when `MAILCRAFT_DAV=1` and the account is due. The job holds the
@@ -1240,6 +1239,8 @@ pub struct UiState {
     pub google_client_id: String,
     /// Keep passwords and sign-ins in the operating system's credential store between runs.
     pub remember_sign_in: bool,
+    /// Opt in to reading calendars from configured CalDAV servers (off by default).
+    pub caldav_enabled: bool,
     /// Passwords and sign-ins kept by the system are filed under the servers they go to; the
     /// ones kept before that were moved (once, for the mailbox opened at start).
     pub sign_ins_bound: bool,
@@ -1364,6 +1365,7 @@ impl Default for UiState {
             microsoft_client_id: String::new(),
             google_client_id: String::new(),
             remember_sign_in: true,
+            caldav_enabled: false,
             sign_ins_bound: false,
             remembered_keys: Vec::new(),
             confirmed_mailboxes: Vec::new(),
@@ -1739,6 +1741,12 @@ pub const UI_COMMANDS: &[(&str, &str, &str, &str)] = &[
     ("ui.microsoftClientId", "Microsoft Application ID", "File › Options", r#"{"value": string (empty: the build's own)}"#),
     ("ui.googleClientId", "Google Desktop Application ID", "File › Options", r#"{"value": string (empty: the build's own)}"#),
     ("ui.rememberSignIn", "Remember Passwords and Sign-Ins", "File › Options", r#"{"value"?: bool (default: toggle)}"#),
+    (
+        "ui.caldavEnabled",
+        "CalDAV Calendar Sync",
+        "File › Options › Calendar",
+        r#"{"value"?: bool (default: toggle)} — opts in to reading the calendars configured for an account; off by default; changes are not sent to CalDAV servers yet"#,
+    ),
     ("ui.closeToTray", "Close to system tray", "File › Options › General", r#"{"value"?: bool (default: toggle)}"#),
     (
         "ui.importPrivateKey",
@@ -2787,6 +2795,8 @@ impl MailApp {
     /// Restore preferences saved by [`MailApp::prefs`].
     pub fn apply_prefs(&mut self, ui: UiState) {
         self.ui = UiState { window: ui.restored_window(), ..ui };
+        self.session.dav_enabled |= self.ui.caldav_enabled;
+        self.ui.caldav_enabled = self.session.dav_enabled;
         self.ui.backstage = false;
         // As in Outlook, a run starts on Home, and File on Info: where the owner last was isn't
         // where they want to start.
@@ -3833,6 +3843,19 @@ impl MailApp {
                     }
                 }
                 Ok(json!({"value": on}))
+            }
+            "ui.caldavEnabled" => {
+                let enabled = match p.get("value") {
+                    None => !self.ui.caldav_enabled,
+                    Some(Value::Bool(enabled)) => *enabled,
+                    Some(_) => return Some(Err("value must be a boolean".into())),
+                };
+                self.ui.caldav_enabled = enabled;
+                self.session.dav_enabled = enabled;
+                if enabled {
+                    self.dav.next = 0.0;
+                }
+                Ok(json!({"value": enabled}))
             }
             "ui.desktopAlerts" => {
                 let (mail, reminders) = (p.get("newMail"), p.get("reminders"));

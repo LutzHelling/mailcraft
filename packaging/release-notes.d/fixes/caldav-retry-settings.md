@@ -1,0 +1,1 @@
+- Saving CalDAV settings now retries synchronization immediately instead of waiting out the previous server's backoff.

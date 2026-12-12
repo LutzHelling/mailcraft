@@ -57,7 +57,11 @@ use mailcraft_dav::http::{HttpExchange, HttpRequest, HttpResponse, Secret, Trans
 use mailcraft_dav::request::{Endpoint, Kind, MAX_MULTIGET, MAX_PAGE, RequestError};
 use mailcraft_dav::status::{self, Verdict};
 use mailcraft_model::dav_down::{MAX_CHANGES, MAX_READ, MAX_RESOURCES};
-use mailcraft_model::{DavAsk, DavAskCollection, DavCalendar, DavChange, DavDownload, DavListing, DavProblem, DavRead, DavReadState, DavServer, Rgb};
+use mailcraft_model::remote::{EventOutcome, EventResult, EventsUploaded, MAX_EVENT_OPS};
+use mailcraft_model::{
+    DavAsk, DavAskCollection, DavCalendar, DavChange, DavChanges, DavDownload, DavListing, DavProblem, DavRead, DavReadState, DavServer, DavUploaded,
+    DavWrite, DavWriteKind, Rgb,
+};
 
 use crate::NetError;
 use crate::cert::CertificateProblem;
@@ -168,6 +172,241 @@ pub fn look(ask: &DavAsk, passwords: Passwords<'_>) -> (DavDownload, Option<Cert
     (download, wire.certificate())
 }
 
+/// Send queued event changes first, then read the account's calendars with the same host transport.
+/// Upload outcomes are returned separately so the engine can apply them before the download.
+pub fn look_and_send(ask: &DavAsk, changes: &DavChanges, passwords: Passwords<'_>) -> (DavDownload, DavUploaded, Option<CertificateProblem>) {
+    let wire = Wire::new(&ask.trusted);
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
+    let limits = Limits::default();
+    let uploaded = send(ask, changes, passwords, &wire, now, &limits);
+    let mut download = if matches!(
+        uploaded.problem,
+        DavProblem::NeedsPassword
+            | DavProblem::WrongPassword
+            | DavProblem::UnsupportedSignIn
+            | DavProblem::Certificate
+            | DavProblem::Unreachable
+            | DavProblem::Redirected
+            | DavProblem::Busy
+    ) {
+        DavDownload {
+            account: ask.account,
+            email: ask.email.clone(),
+            server: ask.server.clone(),
+            generation: ask.generation,
+            problem: uploaded.problem,
+            wait: uploaded.wait,
+            ..Default::default()
+        }
+    } else {
+        run(ask, passwords, &wire, now, &limits)
+    };
+    for origin in &uploaded.signed_in {
+        if !download.signed_in.contains(origin) {
+            download.signed_in.push(origin.clone());
+        }
+    }
+    download.wait = download.wait.max(uploaded.wait);
+    if download.problem == DavProblem::None && uploaded.problem != DavProblem::None {
+        download.problem = uploaded.problem;
+    }
+    log::info!(
+        "calendar server: {} resources written, {} collections read, {:?}",
+        uploaded.uploaded.outcomes.len(),
+        download.collections.len(),
+        download.problem
+    );
+    let certificate = wire.certificate();
+    (download, uploaded, certificate)
+}
+
+fn send(ask: &DavAsk, changes: &DavChanges, passwords: Passwords<'_>, x: &dyn HttpExchange, now: i64, limits: &Limits) -> DavUploaded {
+    let mut out = DavUploaded {
+        account: changes.account,
+        email: changes.email.clone(),
+        server: changes.server.clone(),
+        generation: changes.generation,
+        ..Default::default()
+    };
+    out.uploaded.account = changes.account;
+    out.uploaded.email = changes.email.clone();
+    if changes.account != ask.account
+        || changes.email != ask.email
+        || changes.server != ask.server
+        || changes.generation != ask.generation
+        || changes.writes.len() > MAX_EVENT_OPS
+    {
+        out.problem = DavProblem::Refused;
+        return out;
+    }
+    let mut run = Run {
+        x,
+        user: ask.username.clone(),
+        passwords,
+        limits: limits.clone(),
+        started: Instant::now(),
+        now,
+        sites: Vec::new(),
+        requests: 0,
+        raw: 0,
+        signed_in: Vec::new(),
+        skipped: 0,
+        wait: 0,
+        redirected: false,
+        last_failure: None,
+        errors: false,
+    };
+    for home in ask.homes.iter().take(DavServer::MAX_HOMES) {
+        if DavServer::check_home(home).is_ok() {
+            run.add_site(home);
+        }
+    }
+    let mut operations = 0usize;
+    let mut write_bytes = 0usize;
+    for write in &changes.writes {
+        operations = operations.saturating_add(write.ops.len());
+        if operations > MAX_EVENT_OPS {
+            out.problem = DavProblem::Limits;
+            break;
+        }
+        write_bytes = write_bytes.saturating_add(write.raw.as_ref().map_or(0, String::len));
+        if write_bytes > limits.raw_bytes {
+            out.problem = DavProblem::Limits;
+            break;
+        }
+        let valid = !write.ops.is_empty()
+            && write.ops.iter().all(|op| !op.of_occurrence() && (!op.mails_others() || op.send))
+            && match write.kind {
+                DavWriteKind::Create => {
+                    write.href.is_empty()
+                        && write.etag.is_empty()
+                        && write.raw.as_ref().is_some_and(|raw| raw.len() <= mailcraft_dav::request::MAX_RESOURCE)
+                        && write.ops.len() == 1
+                        && write.ops.iter().all(|op| op.kind == mailcraft_model::remote::EventChangeKind::Create)
+                }
+                DavWriteKind::Replace => {
+                    !write.href.is_empty()
+                        && !write.etag.is_empty()
+                        && write.raw.as_ref().is_some_and(|raw| raw.len() <= mailcraft_dav::request::MAX_RESOURCE)
+                        && write.ops.iter().all(|op| {
+                            matches!(op.kind, mailcraft_model::remote::EventChangeKind::Update | mailcraft_model::remote::EventChangeKind::Delete)
+                        })
+                }
+                DavWriteKind::Delete => {
+                    !write.href.is_empty()
+                        && !write.etag.is_empty()
+                        && write.raw.is_none()
+                        && write.ops.iter().all(|op| op.kind == mailcraft_model::remote::EventChangeKind::Delete)
+                }
+            };
+        let Some(site) = run.site_of(&write.collection) else {
+            out.problem = DavProblem::Refused;
+            continue;
+        };
+        let in_home = ask.homes.iter().any(|home| run.sites.get(site).is_some_and(|held| held.origin.is_within(home, &write.collection)));
+        if !valid || !in_home || DavServer::check_home(&write.collection).is_err() {
+            add_write_outcomes(&mut out.uploaded, write, EventResult::Refused, "", "the calendar write was not safe to send", 0);
+            out.problem = DavProblem::Refused;
+            continue;
+        }
+        let target = if write.kind == DavWriteKind::Create { &write.collection } else { &write.href };
+        let created_href = std::cell::RefCell::new(String::new());
+        let response = run.call_with_redirects(site, target, false, &|endpoint, url| match write.kind {
+            DavWriteKind::Create => {
+                let Some(raw) = write.raw.as_deref() else { return Err(mailcraft_dav::request::RequestError::Invalid) };
+                let (href, request) = endpoint.put_create(Kind::Calendar, url, &write.name, raw)?;
+                *created_href.borrow_mut() = href;
+                Ok(request)
+            }
+            DavWriteKind::Replace => {
+                let Some(raw) = write.raw.as_deref() else { return Err(mailcraft_dav::request::RequestError::Invalid) };
+                endpoint.put_change(Kind::Calendar, &write.collection, url, &write.etag, raw)
+            }
+            DavWriteKind::Delete => endpoint.delete(&write.collection, url, &write.etag),
+        });
+        match response {
+            Ok(response) => match status::classify(&response, now) {
+                Verdict::Done => {
+                    let created_href = created_href.into_inner();
+                    let href = if write.kind == DavWriteKind::Create { created_href.as_str() } else { write.href.as_str() };
+                    add_write_outcomes(&mut out.uploaded, write, EventResult::Done, href, "", response.status());
+                }
+                Verdict::Gone if write.kind == DavWriteKind::Delete => {
+                    add_write_outcomes(&mut out.uploaded, write, EventResult::Done, &write.href, "", response.status());
+                }
+                Verdict::PreconditionFailed => {
+                    add_write_outcomes(
+                        &mut out.uploaded,
+                        write,
+                        EventResult::Failed,
+                        &write.href,
+                        "the calendar resource changed on the server; synchronize before trying again",
+                        response.status(),
+                    );
+                    out.problem = DavProblem::ServerErrors;
+                }
+                Verdict::Forbidden | Verdict::InsufficientStorage | Verdict::Other(_) | Verdict::Gone => {
+                    add_write_outcomes(
+                        &mut out.uploaded,
+                        write,
+                        EventResult::Refused,
+                        &write.href,
+                        "the calendar server refused this change",
+                        response.status(),
+                    );
+                    out.problem = DavProblem::ServerErrors;
+                }
+                Verdict::Wait(seconds) => {
+                    out.wait = seconds;
+                    out.problem = DavProblem::Busy;
+                    break;
+                }
+                _ => {
+                    add_write_outcomes(
+                        &mut out.uploaded,
+                        write,
+                        EventResult::Failed,
+                        &write.href,
+                        "the calendar server did not accept this change",
+                        response.status(),
+                    );
+                    out.problem = DavProblem::ServerErrors;
+                }
+            },
+            Err(Fail::Stop(problem)) => {
+                out.problem = problem;
+                break;
+            }
+            Err(Fail::Skip | Fail::TooLarge) => {
+                let error = run.last_failure.as_deref().unwrap_or("the calendar request failed a safety check");
+                add_write_outcomes(&mut out.uploaded, write, EventResult::Failed, &write.href, error, 0);
+                out.problem = DavProblem::ServerErrors;
+            }
+        }
+    }
+    out.signed_in = run.signed_in;
+    out.wait = out.wait.max(run.wait);
+    out
+}
+
+fn add_write_outcomes(uploaded: &mut EventsUploaded, write: &DavWrite, result: EventResult, href: &str, error: &str, status: u16) {
+    // The following read refreshes the raw cache before another ETag-conditional edit is allowed.
+    for op in write.ops.iter().take(MAX_EVENT_OPS.saturating_sub(uploaded.outcomes.len())) {
+        let uid = (op.kind == mailcraft_model::remote::EventChangeKind::Create).then(|| format!("mailcraft-{}@mailcraft.local", op.event));
+        let error = if status >= 300 { format!("{error} (HTTP {status})") } else { error.to_string() };
+        uploaded.outcomes.push(EventOutcome {
+            op: op.clone(),
+            result,
+            remote: href.to_string(),
+            change_key: String::new(),
+            uid: uid.unwrap_or_default(),
+            error,
+            status,
+            ..Default::default()
+        });
+    }
+}
+
 /// Why a step stopped.
 enum Fail {
     /// The run ends: what it has is returned.
@@ -245,6 +484,8 @@ struct Run<'a> {
     /// The last request ([`Run::call`]) was answered at another address than the one it was
     /// made to.
     redirected: bool,
+    /// A safe explanation for a request rejected before a response was received.
+    last_failure: Option<String>,
     /// Something couldn't be read for an error of the server's (a home, a collection, a
     /// document): said as [`DavProblem::ServerErrors`] when nothing worse ended the run.
     errors: bool,
@@ -269,6 +510,7 @@ pub fn run(ask: &DavAsk, passwords: Passwords<'_>, x: &dyn HttpExchange, now: i6
         skipped: 0,
         wait: 0,
         redirected: false,
+        last_failure: None,
         errors: false,
     };
     // A site for each origin a home of the settings is on, and for none else.
@@ -405,10 +647,23 @@ impl Run<'_> {
     /// on the endpoint it is given. [`Run::redirected`] says afterwards whether the answer came
     /// from another address than `url`.
     fn call(&mut self, site: usize, url: &str, build: &dyn Fn(&Endpoint, &str) -> Result<HttpRequest, RequestError>) -> Result<HttpResponse, Fail> {
+        self.call_with_redirects(site, url, true, build)
+    }
+
+    /// Like [`Run::call`], but a write must not be redirected even when the new address has the
+    /// same origin: the owner authorized the resource named by the request, not another target.
+    fn call_with_redirects(
+        &mut self,
+        site: usize,
+        url: &str,
+        follow_redirects: bool,
+        build: &dyn Fn(&Endpoint, &str) -> Result<HttpRequest, RequestError>,
+    ) -> Result<HttpResponse, Fail> {
         let mut target = url.to_string();
         let mut redirects = 0;
         let mut retried = false;
         self.redirected = false;
+        self.last_failure = None;
         loop {
             if self.requests >= self.limits.requests || self.started.elapsed() >= self.limits.patience {
                 return Err(Fail::Stop(DavProblem::Limits));
@@ -421,14 +676,16 @@ impl Run<'_> {
             };
             let request = match built {
                 Ok(request) => request,
-                Err(_) => {
+                Err(error) => {
                     // An address off the origin, or one that is none: left alone.
+                    self.last_failure = Some(error.to_string());
                     self.skip(1);
                     return Err(Fail::Skip);
                 }
             };
             // Never to Microsoft's or Google's hosts, whatever an answer said.
             if DavServer::check_home(request.url()).is_err() {
+                self.last_failure = Some("the request target failed the calendar server safety check".into());
                 self.skip(1);
                 return Err(Fail::Skip);
             }
@@ -436,7 +693,10 @@ impl Run<'_> {
                 Ok(response) => response,
                 Err(TransportError::Certificate) => return Err(Fail::Stop(DavProblem::Certificate)),
                 Err(TransportError::Unreachable) => return Err(Fail::Stop(DavProblem::Unreachable)),
-                Err(TransportError::BodyTooLarge) => return Err(Fail::TooLarge),
+                Err(TransportError::BodyTooLarge) => {
+                    self.last_failure = Some("the server's response exceeded the size limit".into());
+                    return Err(Fail::TooLarge);
+                }
                 // (One more try of what may be asked twice.)
                 Err(TransportError::Failed) if request.is_repeatable() && !retried => {
                     retried = true;
@@ -455,6 +715,9 @@ impl Run<'_> {
                     self.answer_challenge(site)?;
                 }
                 Verdict::Redirect(_) => {
+                    if !follow_redirects {
+                        return Err(Fail::Stop(DavProblem::Redirected));
+                    }
                     redirects += 1;
                     let Some(held) = self.sites.get(site) else { return Err(Fail::Skip) };
                     let next = response.header("location").and_then(|location| held.origin.resolve(&target, location).ok());

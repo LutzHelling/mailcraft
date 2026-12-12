@@ -1,0 +1,1 @@
+| 2026-12-11 | CalDAV collection reads can be opted into in File › Options › Calendar; configured account homes and collections are read-only, with usernames in account settings and passwords held per origin. The existing `MAILCRAFT_DAV=1` developer opt-in remains available. |

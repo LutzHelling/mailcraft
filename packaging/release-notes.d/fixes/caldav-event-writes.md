@@ -1,0 +1,1 @@
+- CalDAV server settings are consolidated in File › Options, while File › Info retains sync status and password prompts; event creates, edits and deletes are sent to writable calendars. A stale response immediately after an accepted edit no longer rolls the local event back before a later read confirms the change.

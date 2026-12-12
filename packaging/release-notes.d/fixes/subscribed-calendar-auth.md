@@ -1,0 +1,1 @@
+- Subscribed Internet Calendars can now fetch password-protected HTTPS `.ics` feeds using credentials entered separately from the address. Credentials are kept in the system credential store or for the session and are not forwarded to a different origin; CalDAV collection URLs are not `.ics` feeds.
