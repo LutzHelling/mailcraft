@@ -25,12 +25,31 @@ fn date_and_time_fields_read_what_people_type() {
 }
 
 #[test]
-fn localized_numeric_date_orders_spinner_fields() {
+fn localized_numeric_date_layout_parses_order() {
     assert_eq!(numeric_date_layout("19.08.2345"), Some(([DatePart::Day, DatePart::Month, DatePart::Year], ".".to_string())));
     assert_eq!(numeric_date_layout("08/19/2345"), Some(([DatePart::Month, DatePart::Day, DatePart::Year], "/".to_string())));
     assert_eq!(numeric_date_layout("2345-08-19"), Some(([DatePart::Year, DatePart::Month, DatePart::Day], "-".to_string())));
     assert_eq!(numeric_date_layout("19.19.2345"), None);
     assert_eq!(numeric_date_layout("19 August 2345"), None);
+}
+
+#[test]
+fn localized_date_input_stays_one_value() {
+    let date = Date::new(2026, 12, 15).unwrap();
+    let shown = localized_date(date);
+    assert_eq!(parse_date_input(&shown), Some(date));
+    assert_eq!(parse_date_input("2026-12-15"), Some(date));
+    assert_eq!(parse_date_input("15.12."), None);
+}
+
+#[test]
+fn whole_time_steps_by_half_hours_and_keeps_after_start() {
+    assert_eq!(time_step(9 * 60, true, None), Some(9 * 60 + 30));
+    assert_eq!(time_step(9 * 60, false, None), Some(8 * 60 + 30));
+    assert_eq!(time_step(9 * 60, false, Some(9 * 60)), None);
+    assert_eq!(time_step(9 * 60, true, Some(9 * 60)), Some(9 * 60 + 30));
+    assert_eq!(time_step(10 * 60, false, Some(9 * 60)), Some(9 * 60 + 30));
+    assert_eq!(time_step(23 * 60 + 59, true, None), None);
 }
 
 #[test]

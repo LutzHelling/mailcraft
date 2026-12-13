@@ -267,7 +267,7 @@ pub(crate) mod kit {
     use egui::{Align, Align2, Color32, CornerRadius, Response, Sense, Stroke, StrokeKind, Ui, pos2, vec2};
     use mailcraft_engine::Session;
     use mailcraft_model::Category;
-    use mailcraft_time::{Date, Weekday, days_in_month, parse_time, time_short};
+    use mailcraft_time::{Date, Weekday, parse_time, time_short};
     use serde_json::{Map, Value, json};
 
     use crate::date_picker::{Calendar, Picked};
@@ -511,6 +511,48 @@ pub(crate) mod kit {
         numeric_date_layout(&example).unwrap_or(([DatePart::Day, DatePart::Month, DatePart::Year], ".".to_string()))
     }
 
+    fn localized_date(date: Date) -> String {
+        mailcraft_i18n::date::numeric(&crate::i18n::dated(), crate::dates::day(date))
+    }
+
+    fn parse_date_input(text: &str) -> Option<Date> {
+        let text = text.trim();
+        if let Some(date) = Date::parse_iso(text) {
+            return Some(date);
+        }
+        let (order, separator) = date_layout();
+        let mut pieces = text.split(separator.as_str());
+        let mut values = [None; 3];
+        for part in order {
+            let value = pieces.next()?.trim().parse::<u32>().ok()?;
+            let index = match part {
+                DatePart::Day => 0,
+                DatePart::Month => 1,
+                DatePart::Year => 2,
+            };
+            values[index] = Some(value);
+        }
+        if pieces.next().is_some() {
+            return None;
+        }
+        Date::new(i32::try_from(values[2]?).ok()?, u8::try_from(values[1]?).ok()?, u8::try_from(values[0]?).ok()?)
+    }
+
+    fn time_step(minutes: u32, up: bool, after: Option<u32>) -> Option<u32> {
+        const LAST_MINUTE: u32 = 24 * 60 - 1;
+        const STEP: u32 = 30;
+        let minutes = minutes.min(LAST_MINUTE);
+        let first_after = after.filter(|start| *start < 24 * 60 - STEP).map(|start| start.saturating_add(STEP)).unwrap_or(0);
+        if up {
+            let next = if minutes < first_after { first_after } else { minutes.saturating_add(STEP).min(LAST_MINUTE) };
+            (next != minutes).then_some(next)
+        } else if minutes > first_after {
+            Some(minutes.saturating_sub(STEP).max(first_after))
+        } else {
+            None
+        }
+    }
+
     impl Pass {
         /// Start a frame. `focus` is taken: the form's first field gets the keyboard once.
         pub fn new(ui: &Ui, s: &Session, focus: &mut bool) -> Pass {
@@ -572,7 +614,7 @@ pub(crate) mod kit {
             let before = text.clone();
             let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.x, 2.0);
             self.date_text(ui, key, text, required);
-            for (icon, step, tip) in [("previous", -1, tl!("The day before")), ("next", 1, tl!("The day after"))] {
+            for (icon, step, tip) in [("moveDown", -1, tl!("The day before")), ("moveUp", 1, tl!("The day after"))] {
                 if icon_button(ui, icon, tip, 12.0, true).clicked() {
                     *text = Date::parse_iso(text).map_or(self.today, |d| d.add_days(step)).iso();
                 }
@@ -582,43 +624,35 @@ pub(crate) mod kit {
             *text != before
         }
 
-        /// A localized date with separate day, month and year spin fields, plus the calendar.
-        pub fn date_spin(&mut self, ui: &mut Ui, key: impl Hash + Debug + Copy, text: &mut String, required: bool) -> bool {
+        /// A localized date in one field, with day-step buttons and the calendar.
+        pub fn date_field(&mut self, ui: &mut Ui, key: impl Hash + Debug + Copy, text: &mut String, required: bool) -> bool {
             let before = text.clone();
-            let Some(date) = Date::parse_iso(text) else {
-                self.date_text(ui, key, text, required);
-                self.calendar(ui, key, text, required);
-                return *text != before;
-            };
-            let (order, separator) = date_layout();
-            let (mut year, mut month, mut day) = (u32::try_from(date.year).unwrap_or(1), u32::from(date.month), u32::from(date.day));
+            let mut display = Date::parse_iso(text.trim()).map(localized_date).unwrap_or_else(|| text.clone());
             let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.x, 2.0);
-            let mut changed = false;
-            ui.push_id(key, |ui| {
-                for (index, part) in order.into_iter().enumerate() {
-                    if index > 0 {
-                        ui.label(&separator);
-                    }
-                    let (value, max, width) = match part {
-                        DatePart::Day => {
-                            let month = u8::try_from(month).unwrap_or(date.month);
-                            let year = i32::try_from(year).unwrap_or(date.year);
-                            (&mut day, u32::from(days_in_month(year, month)), 32.0)
-                        }
-                        DatePart::Month => (&mut month, 12, 32.0),
-                        DatePart::Year => (&mut year, 9_999, 48.0),
-                    };
-                    changed |= self.spin(ui, value, 1, max, width);
-                }
-                changed |= self.calendar(ui, key, text, required);
-            });
-            ui.spacing_mut().item_spacing.x = gap;
-            if changed && let (Ok(year), Ok(month)) = (i32::try_from(year), u8::try_from(month)) {
-                let day = u8::try_from(day.min(u32::from(days_in_month(year, month)))).unwrap_or(1);
-                if let Some(updated) = Date::new(year, month, day) {
-                    *text = updated.iso();
+            let response = ui.add(egui::TextEdit::singleline(&mut display).id(field_id(key)).desired_width(100.0).char_limit(10));
+            let response = crate::text_menu::field(response);
+            self.field(&response);
+            if response.changed() {
+                if let Some(date) = parse_date_input(&display) {
+                    *text = date.iso();
+                } else {
+                    *text = display.clone();
                 }
             }
+            if !date_ok(text, required) {
+                mark_wrong(ui, &response, &self.t);
+            }
+            let current = parse_date_input(text);
+            for (icon, step, tip) in [("previous", -1, tl!("The day before")), ("next", 1, tl!("The day after"))] {
+                let button = ui.add_enabled_ui(current.is_some(), |ui| icon_button(ui, icon, tip, 12.0, true)).inner;
+                if button.clicked()
+                    && let Some(date) = current
+                {
+                    *text = date.add_days(step).iso();
+                }
+            }
+            self.calendar(ui, key, text, required);
+            ui.spacing_mut().item_spacing.x = gap;
             *text != before
         }
 
@@ -668,34 +702,39 @@ pub(crate) mod kit {
             *text != before
         }
 
-        /// A localized time with separate hour and minute spin fields.
-        pub fn time_spin(&mut self, ui: &mut Ui, key: impl Hash + Debug, text: &mut String, required: bool, after: Option<u32>) -> bool {
+        /// A time in one field, with half-hour step buttons and the time menu.
+        pub fn time_field(&mut self, ui: &mut Ui, key: impl Hash + Debug, text: &mut String, required: bool, after: Option<u32>) -> bool {
             let before = text.clone();
-            let Some((actual_hour, actual_minute)) = parse_clock(text) else {
-                return self.time(ui, key, text, required, after);
-            };
-            let mut pm = actual_hour >= 12;
-            let mut hour = if self.twelve { (u32::from(actual_hour) + 11) % 12 + 1 } else { u32::from(actual_hour) };
-            let mut minute = u32::from(actual_minute);
             let gap = std::mem::replace(&mut ui.spacing_mut().item_spacing.x, 2.0);
-            let (spin_changed, _) = ui
-                .push_id(key, |ui| {
-                    let mut changed = self.spin(ui, &mut hour, if self.twelve { 1 } else { 0 }, if self.twelve { 12 } else { 23 }, 32.0);
-                    ui.label(":");
-                    changed |= self.spin(ui, &mut minute, 0, 59, 32.0);
-                    if self.twelve && ui.button(if pm { tl!("PM") } else { tl!("AM") }).clicked() {
-                        pm = !pm;
-                        changed = true;
-                    }
-                    let menu_changed = self.time_menu(ui, text, after);
-                    (changed, menu_changed)
-                })
-                .inner;
-            ui.spacing_mut().item_spacing.x = gap;
-            if spin_changed {
-                let hour = if self.twelve { (hour % 12) + if pm { 12 } else { 0 } } else { hour };
-                *text = clock_text(hour * 60 + minute, self.twelve);
+            let response = ui.add(
+                egui::TextEdit::singleline(text)
+                    .id(field_id(key))
+                    .desired_width(if self.twelve { 82.0 } else { 64.0 })
+                    .char_limit(11)
+                    .hint_text(time_short(9, 0, self.twelve)),
+            );
+            let response = crate::text_menu::field(response);
+            self.field(&response);
+            if crate::text_menu::left(&response)
+                && let Some((hour, minute)) = parse_clock(text)
+            {
+                *text = time_short(hour, minute, self.twelve);
             }
+            if !time_ok(text, required) {
+                mark_wrong(ui, &response, &self.t);
+            }
+            let current = parse_clock(text).map(|(hour, minute)| u32::from(hour) * 60 + u32::from(minute));
+            for (icon, up, tip) in [("moveDown", false, tl!("Previous")), ("moveUp", true, tl!("Next"))] {
+                let next = current.and_then(|minutes| time_step(minutes, up, after));
+                let button = ui.add_enabled_ui(next.is_some(), |ui| icon_button(ui, icon, tip, 12.0, true)).inner;
+                if button.clicked()
+                    && let Some(minutes) = next
+                {
+                    *text = clock_text(minutes, self.twelve);
+                }
+            }
+            self.time_menu(ui, text, after);
+            ui.spacing_mut().item_spacing.x = gap;
             *text != before
         }
 
@@ -725,29 +764,6 @@ pub(crate) mod kit {
             } else {
                 false
             }
-        }
-
-        fn spin(&mut self, ui: &mut Ui, value: &mut u32, min: u32, max: u32, width: f32) -> bool {
-            let mut changed = false;
-            ui.horizontal(|ui| {
-                let response = ui.add_sized(
-                    vec2(width, ui.spacing().interact_size.y),
-                    egui::DragValue::new(value).range(min..=max).speed(1.0).min_decimals(0).max_decimals(0).update_while_editing(false),
-                );
-                let response = crate::text_menu::field(response);
-                self.field(&response);
-                changed |= response.changed();
-                let up = ui.add_enabled_ui(*value < max, |ui| crate::widgets::icon_button(ui, "moveUp", tl!("Next"), 8.0, true)).inner;
-                let down = ui.add_enabled_ui(*value > min, |ui| crate::widgets::icon_button(ui, "moveDown", tl!("Previous"), 8.0, true)).inner;
-                if up.clicked() {
-                    *value = value.saturating_add(1).min(max);
-                    changed = true;
-                } else if down.clicked() {
-                    *value = value.saturating_sub(1).max(min);
-                    changed = true;
-                }
-            });
-            changed
         }
     }
 
@@ -3348,9 +3364,9 @@ mod event {
             let default_reminder = s.prefs.default_reminder;
             let zoned = self.zones && !self.all_day;
             row(ui, tl!("Start"), |ui| {
-                let mut changed = pass.date_spin(ui, "start_date", &mut self.start_date, true);
+                let mut changed = pass.date_field(ui, "start_date", &mut self.start_date, true);
                 if !self.all_day {
-                    changed |= pass.time_spin(ui, "start_time", &mut self.start_time, true, None);
+                    changed |= pass.time_field(ui, "start_time", &mut self.start_time, true, None);
                 }
                 if zoned {
                     self.zone_list(ui, s, false);
@@ -3366,13 +3382,13 @@ mod event {
                 }
             });
             row(ui, tl!("End"), |ui| {
-                let mut changed = pass.date_spin(ui, "end_date", &mut self.end_date, true);
+                let mut changed = pass.date_field(ui, "end_date", &mut self.end_date, true);
                 if !self.all_day {
                     // On the start's own day the menu lists what comes after the start.
                     // (By two clocks, any time of the day may come after the start.)
                     let after =
                         self.start().filter(|s| Date::parse_iso(&self.end_date) == Some(s.date) && !self.two_clocks()).map(|s| s.minutes_of_day());
-                    changed |= pass.time_spin(ui, "end_time", &mut self.end_time, true, after);
+                    changed |= pass.time_field(ui, "end_time", &mut self.end_time, true, after);
                 }
                 if zoned {
                     self.zone_list(ui, s, true);
