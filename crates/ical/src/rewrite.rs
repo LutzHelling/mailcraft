@@ -193,6 +193,62 @@ pub fn rewrite_resource(
     Ok(Some(text))
 }
 
+/// Returns a complete CalDAV resource containing only `event`'s recurring series.
+///
+/// The resource is kept byte-for-byte: moved occurrences, skipped dates, alarms, and properties
+/// MailCraft does not model must all arrive in the destination calendar together.
+pub fn copy_series_resource(raw: &str, event: &Event) -> Result<String, RewriteError> {
+    if raw.len() > mailcraft_model::dav_down::MAX_RAW {
+        return Err(RewriteError::TooLarge);
+    }
+    let lines: Vec<String> = Lines::new(raw).collect();
+    if lines.len() > MAX_LINES
+        || !lines.first().is_some_and(|line| is_component_line(line, "BEGIN", "VCALENDAR"))
+        || !lines.last().is_some_and(|line| is_component_line(line, "END", "VCALENDAR"))
+    {
+        return Err(RewriteError::Invalid);
+    }
+    let components = children(&lines, "VCALENDAR")?;
+    let master = event_key(event)?;
+    if event.recurrence.is_none() || master.uid.is_empty() || master.recurrence_id.is_some() {
+        return Err(RewriteError::Invalid);
+    }
+
+    let mut keys = HashSet::new();
+    let mut found_master = false;
+    for component in components {
+        match component.name.as_str() {
+            "VEVENT" => {
+                let key = component_key(&lines, component.clone())?;
+                if key.uid != master.uid || !keys.insert(key.clone()) {
+                    return Err(RewriteError::Ambiguous);
+                }
+                if key.recurrence_id.is_none() {
+                    if found_master {
+                        return Err(RewriteError::Ambiguous);
+                    }
+                    found_master = true;
+                    let has_recurrence = lines
+                        .get(component.start.saturating_add(1)..component.end)
+                        .ok_or(RewriteError::Invalid)?
+                        .iter()
+                        .filter_map(|line| ContentLine::parse(line))
+                        .any(|property| matches!(property.name.as_str(), "RRULE" | "RDATE"));
+                    if !has_recurrence {
+                        return Err(RewriteError::Invalid);
+                    }
+                }
+            }
+            "VTIMEZONE" => {}
+            _ => return Err(RewriteError::Ambiguous),
+        }
+    }
+    if !found_master {
+        return Err(RewriteError::Missing);
+    }
+    Ok(raw.to_string())
+}
+
 fn write_event(event: &Event, uid: &str, options: &WriteOptions, zone: Option<Zone>) -> Vec<String> {
     let mut event = event.clone();
     event.uid = uid.to_string();

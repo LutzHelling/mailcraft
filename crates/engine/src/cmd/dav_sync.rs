@@ -146,12 +146,16 @@ fn changes(s: &mut Session, v: &Value) -> CmdResult {
                     if event.uid.is_empty() {
                         event.uid = format!("mailcraft-{}@mailcraft.local", event.id);
                     }
-                    let raw = mailcraft_ical::write_in(
-                        &[&event],
-                        &[],
-                        &mailcraft_ical::WriteOptions { method: String::new(), now: s.now() },
-                        Some(s.zone()),
-                    );
+                    let raw = if change.replaces.is_empty() || !change.base.as_deref().is_some_and(|before| before.recurrence.is_some()) {
+                        mailcraft_ical::write_in(
+                            &[&event],
+                            &[],
+                            &mailcraft_ical::WriteOptions { method: String::new(), now: s.now() },
+                            Some(s.zone()),
+                        )
+                    } else {
+                        series_move_resource(s, account, &collection, &change)?
+                    };
                     writes.push(DavWrite {
                         kind: DavWriteKind::Create,
                         collection,
@@ -228,6 +232,24 @@ fn changes(s: &mut Session, v: &Value) -> CmdResult {
     .map_err(|error| fail(error.to_string()))
 }
 
+fn series_move_resource(s: &Session, account: Id, destination: &str, change: &mailcraft_model::remote::EventChange) -> Result<String, CmdError> {
+    let before = change.base.as_deref().ok_or_else(|| fail("the original calendar series is unavailable"))?;
+    let source = s.mailbox.calendar(before.calendar).ok_or_else(|| fail("the original calendar is no longer configured"))?;
+    if before.origin.account != account
+        || before.origin.id != change.replaces
+        || before.origin.change_key.is_empty()
+        || source.origin.account != account
+        || source.origin.id == destination
+        || !within(&source.origin.id, &change.replaces)
+    {
+        return Err(fail("the original calendar series no longer has a safe source"));
+    }
+    ensure_writable_collection(s, account, &source.origin.id)?;
+    let raw = cached_resource(s, account, &change.replaces)?;
+    mailcraft_ical::copy_series_resource(&raw, before)
+        .map_err(|error| fail(format!("the complete calendar series cannot be copied safely ({error:?})")))
+}
+
 fn ensure_writable_collection(s: &Session, account: Id, href: &str) -> Result<(), crate::CmdError> {
     let server = s.mailbox.account(account).and_then(|a| a.dav.as_ref()).ok_or_else(|| fail("no account has a calendar server"))?;
     let Some(state) = server.collections.iter().find(|collection| collection.href == href && !collection.contacts) else {
@@ -253,6 +275,32 @@ fn cached_resource(s: &Session, account: Id, href: &str) -> Result<String, crate
         let _ = (s, account, href);
         Err(fail("editing existing CalDAV events is unavailable in this build"))
     }
+}
+
+pub(crate) fn check_series_move(s: &Session, event: &Event, destination: Id) -> Result<(), CmdError> {
+    let account = event.origin.account;
+    let source = s.mailbox.calendar(event.calendar).ok_or_else(|| fail("the original calendar is no longer configured"))?;
+    let target = s.mailbox.calendar(destination).ok_or_else(|| fail("the destination calendar is no longer configured"))?;
+    let server = s
+        .mailbox
+        .account(account)
+        .and_then(|account| account.dav.as_ref())
+        .ok_or_else(|| fail("this server cannot move a calendar series safely"))?;
+    let listed = |href: &str| server.collections.iter().any(|collection| collection.href == href && !collection.contacts && !collection.read_only);
+    if source.origin.account != account
+        || target.origin.account != account
+        || !listed(&source.origin.id)
+        || !listed(&target.origin.id)
+        || event.origin.id.is_empty()
+        || event.origin.change_key.is_empty()
+        || !within(&source.origin.id, &event.origin.id)
+    {
+        return Err(fail("both calendars and the complete server version of the series must be available to move it safely"));
+    }
+    let raw = cached_resource(s, account, &event.origin.id)?;
+    mailcraft_ical::copy_series_resource(&raw, event)
+        .map(|_| ())
+        .map_err(|error| fail(format!("the complete calendar series cannot be copied safely ({error:?})")))
 }
 
 fn uploaded(s: &mut Session, v: &Value) -> CmdResult {
