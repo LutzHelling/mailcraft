@@ -154,9 +154,17 @@ pub(super) fn movable(s: &Session, before: &Event, e: &Event, who: &str) -> Resu
         return Err(fail("One occurrence of a series can't be in another calendar than the rest of the series."));
     }
     if before.recurrence.is_some() || e.recurrence.is_some() {
-        return Err(fail(
-            "A series that the account's server keeps can't be moved to another calendar from here: the server has no way of moving one, and days of it that were changed on their own could be lost in making it again.",
-        ));
+        let mut unchanged = e.clone();
+        unchanged.calendar = before.calendar;
+        let same_dav_account = before.origin.account == target.origin.account
+            && before.origin.account != 0
+            && s.mailbox.account(before.origin.account).is_some_and(|account| account.dav.is_some());
+        if !same_dav_account || before.recurrence != e.recurrence || unchanged != *before {
+            return Err(fail(
+                "A series that the account's server keeps can't be moved to another calendar from here: the server has no way of moving one, and days of it that were changed on their own could be lost in making it again.",
+            ));
+        }
+        crate::cmd::dav_sync::check_series_move(s, before, target.id)?;
     }
     if before.has_attachments {
         return Err(fail(
