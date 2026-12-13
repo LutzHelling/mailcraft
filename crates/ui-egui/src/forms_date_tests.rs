@@ -66,6 +66,29 @@ fn the_appointments_start_day_moves_the_end_as_typing_does() {
 }
 
 #[test]
+fn appointment_date_and_time_are_each_one_value_with_step_buttons() {
+    let mut h = window("view.calendar", json!({"name": "event", "title": "Planning"}));
+    let start = field(&h, "start");
+    let (date, time) = start.split_once('T').expect("the event has a start date and time");
+    let date = Date::parse_iso(date).expect("the start date is ISO internally");
+    let (hour, minute, _) = mailcraft_time::parse_time(time).expect("the start time is valid");
+    let date_shown = mailcraft_i18n::date::numeric(&crate::i18n::dated(), crate::dates::day(date));
+    let time_shown = mailcraft_time::time_short(hour, minute, h.state().session.prefs.twelve_hour);
+    let values = h.get_all_by_role(egui::accesskit::Role::TextInput).filter_map(|node| node.value()).collect::<Vec<_>>();
+    assert!(values.contains(&date_shown), "the localized date is one field: {values:?}");
+    assert!(values.contains(&time_shown), "the whole time is one field: {values:?}");
+
+    h.get_all_by_label(tl!("The day after")).next().unwrap().click();
+    h.run_steps(3);
+    assert!(field(&h, "start").starts_with(&date.add_days(1).iso()), "{}", fields(&h));
+
+    h.get_all_by_label(tl!("Next")).next().unwrap().click();
+    h.run_steps(3);
+    let expected = format!("{:02}:{:02}", (u16::from(hour) * 60 + u16::from(minute) + 30) / 60, (u16::from(hour) * 60 + u16::from(minute) + 30) % 60);
+    assert!(field(&h, "start").ends_with(&expected), "the time button steps the whole value: {}", fields(&h));
+}
+
+#[test]
 fn a_tasks_due_day_is_picked_and_none_empties_it() {
     let mut h = window("view.tasks", json!({"name": "task"}));
     let day = today(&h).add_days(7).iso();
