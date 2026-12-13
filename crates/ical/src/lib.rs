@@ -43,7 +43,7 @@ use mailcraft_model::{Event, Task};
 use mailcraft_time::Timestamp;
 
 pub use read::{parse, parse_events};
-pub use rewrite::{EventRemoval, EventUpdate, RewriteError, rewrite_resource};
+pub use rewrite::{EventRemoval, EventUpdate, RewriteError, copy_series_resource, rewrite_resource};
 pub use rrule::{format_rrule, parse_rrule};
 pub use write::{write, write_in};
 
