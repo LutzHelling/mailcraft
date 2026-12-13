@@ -919,7 +919,8 @@ fn the_end_of_a_series_follows_its_start() {
     f.start_date = "2026-11-04".into();
     f.start_moved(true);
     assert_eq!(f.command().1["recurrence"], json!({"freq": "weekly", "interval": 1, "byDay": ["wed"], "until": "2026-12-23"}));
-    f.id = None;
+    // (One made a series in this window ends as it was typed, too.)
+    f.baseline.insert("recurrence".into(), Value::Null);
     f.start_date = "2026-11-02".into();
     f.start_moved(true);
     assert_eq!(f.repeat.until, "2026-12-23");

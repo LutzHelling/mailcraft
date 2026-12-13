@@ -2451,7 +2451,7 @@ mod event {
             (self.end_date, self.end_time) = (end.date.iso(), end.time_short(twelve));
             self.minutes = minutes;
             if self.apart == 0 {
-                self.repeat.follow(self.last_start, start.date, self.id.is_some());
+                self.repeat.follow(self.last_start, start.date, self.repeated());
             }
             self.last_start = Some(start.date);
         }
@@ -2507,6 +2507,11 @@ mod event {
             DateTime::new(date, h, m, 0)
         }
 
+        /// Whether the event repeated when the form opened.
+        fn repeated(&self) -> bool {
+            self.id.is_some() && self.baseline.get("recurrence").is_some_and(|rule| !rule.is_null())
+        }
+
         /// The start changed: the end follows, keeping the length, and so does a rule tied to
         /// the start's day.
         fn start_moved(&mut self, twelve: bool) {
@@ -2525,7 +2530,7 @@ mod event {
             }
             // (One occurrence that moves to another day leaves the rule of its series alone.)
             if self.apart == 0 {
-                self.repeat.follow(self.last_start, start.date, self.id.is_some());
+                self.repeat.follow(self.last_start, start.date, self.repeated());
             }
             self.last_start = Some(start.date);
         }

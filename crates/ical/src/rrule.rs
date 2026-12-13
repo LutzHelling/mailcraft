@@ -22,15 +22,10 @@ pub fn parse_rrule(rule: &str) -> Option<Recurrence> {
     parse_with(rule, None)
 }
 
-/// The instant of the rule's `UNTIL`, when it is given with a time of day.
-pub(crate) fn until_instant(rule: &str, offset_at: &dyn Fn(Timestamp) -> i32) -> Option<Timestamp> {
-    let until =
-        |part: &str| part.split_once('=').filter(|(key, _)| key.trim().eq_ignore_ascii_case("UNTIL")).and_then(|(_, v)| When::parse(v.trim()));
-    match prefix(rule.trim(), MAX_RULE).split(';').take(MAX_PARTS).filter_map(until).last()? {
-        When::Date(_) => None,
-        When::Utc(at) => Some(at.to_timestamp(0)),
-        When::Local(at) => Some(at.to_timestamp(offset_at(at.to_timestamp(0)))),
-    }
+/// The rule's `UNTIL`, as it is written.
+pub(crate) fn until(rule: &str) -> Option<When> {
+    let until = |part: &str| part.split_once('=').filter(|(key, _)| key.trim().eq_ignore_ascii_case("UNTIL")).map(|(_, v)| When::parse(v.trim()));
+    prefix(rule.trim(), MAX_RULE).split(';').take(MAX_PARTS).filter_map(until).last()?
 }
 
 /// [`parse_rrule`] for a rule read from a file: with `offset_at`, a UTC `UNTIL` gives its local day.
