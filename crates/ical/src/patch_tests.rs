@@ -275,10 +275,31 @@ fn a_rule_is_held_only_when_all_of_it_is_written_back() {
         "FREQ=DAILY;BYHOUR=9,15",
         "FREQ=YEARLY;BYDAY=20MO",
         "FREQ=YEARLY;BYDAY=1TU",
+        "FREQ=YEARLY;BYMONTHDAY=1",
         "FREQ=HOURLY",
         "FREQ=DAILY;FREQ=DAILY",
     ] {
         assert!(!rule_held(&with(part)), "{part}");
+    }
+}
+
+/// An end that comes before the series' time of day leaves that day out: the one before is the last.
+#[test]
+fn a_rule_that_ends_before_the_time_of_day_ends_a_day_earlier() {
+    let until = |end: &str| {
+        let raw = RAW.replace("SUMMARY:Alt\r\n", &format!("SUMMARY:Alt\r\nRRULE:FREQ=WEEKLY;UNTIL={end}\r\n"));
+        crate::parse(&raw, &|_| 0).events[0].recurrence.as_ref().and_then(|r| r.until).unwrap().iso()
+    };
+    // (It starts at 10:00 in Berlin.)
+    for (end, last) in [
+        ("20261215T000000Z", "2026-12-14"),
+        ("20261215T085959Z", "2026-12-14"),
+        ("20261215T090000Z", "2026-12-15"),
+        ("20261214T235959Z", "2026-12-14"),
+        ("20261215", "2026-12-15"),
+        ("20261215T235959", "2026-12-15"),
+    ] {
+        assert_eq!(until(end), last, "{end}");
     }
 }
 

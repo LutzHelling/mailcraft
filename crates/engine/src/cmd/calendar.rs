@@ -193,37 +193,35 @@ fn changed(s: &mut Session, before: &Event) -> Result<(), CmdError> {
     super::dav_sync::takes(s, before.id)
 }
 
-/// The series `before` was moved to another day as `e`: the days it skips and (`ends`) the day it
-/// ends on go along, so that the same occurrences are skipped and the same one is the last. Only
-/// for a rule that goes by the start: one that names its weekdays stays on those. (Not for
-/// Microsoft's servers, which do that themselves.)
+/// The series `before` was moved as `e`: the days it skips go along, so that the same occurrences
+/// are skipped, and so does the day it ends on unless it was given (`ends`). A series that names
+/// other weekdays than its start's stays on those. (Not for Microsoft's servers, which do that
+/// themselves.)
 fn days_follow(s: &Session, before: &Event, e: &mut Event, ends: bool) {
-    let Some(rule) = before.recurrence.clone().filter(|r| r.by_day.is_empty() && e.recurrence.as_ref() == Some(r)) else { return };
+    let (Some(old), Some(new)) = (&before.recurrence, &e.recurrence) else { return };
     if kept_by(s, before).is_some() && !remote::dav_addable(&s.mailbox, before.calendar) {
         return;
     }
     let here = remote::offset_of(s);
-    // (Skipped days go by the day here, the end by the series' own clock.)
+    // (Skipped days are named by the day here, the rule goes by the series' own clock.)
     let there = |e: &Event| e.zone().filter(|_| !e.all_day).map_or(e.start.date, |zone| zone.wall(e.instants(&here).0).date);
-    let (shown, by) = (before.start.date.days_until(e.start.date), there(before).days_until(there(e)));
-    let endless = Recurrence { until: None, ..rule.clone() };
-    if shown != 0
-        && let Some(last) = before.exceptions.iter().max()
-    {
-        let days = |e: &Event, to: Date| Event { recurrence: Some(endless.clone()), ..e.clone() }.series_days(e.start.date, to, &here);
-        let (was, is) = (days(before, *last), days(e, last.add_days(shown.max(0).saturating_add(31))));
-        let follows = |day: &Date| was.binary_search(day).ok().and_then(|n| is.get(n)).copied().unwrap_or_else(|| day.add_days(shown));
-        e.exceptions = before.exceptions.iter().map(follows).collect();
+    let (from, to) = (there(before), there(e));
+    let (shown, by) = (before.start.date.days_until(e.start.date), from.days_until(to));
+    let goes = (old.freq, old.interval.max(1)) == (new.freq, new.interval.max(1)) && old.goes_by(from) && new.goes_by(to);
+    let until = old.until_moved(from, new, to).filter(|_| goes && ends && by != 0);
+    if let Some(last) = before.exceptions.iter().max().filter(|_| shown != 0 || by != 0) {
+        let days = |e: &Event, rule: &Recurrence, to: Date| {
+            Event { recurrence: Some(Recurrence { until: None, count: None, ..rule.clone() }), ..e.clone() }.series_days(e.start.date, to, &here)
+        };
+        let (was, is) =
+            if goes { (days(before, old, *last), days(e, new, last.add_days(shown.max(0).saturating_add(62)))) } else { Default::default() };
+        let apart = if goes { shown } else { shown.saturating_sub(by) };
+        let follows = |day: &Date| was.binary_search(day).ok().and_then(|n| is.get(n)).copied().unwrap_or_else(|| day.add_days(apart));
+        let moved = before.exceptions.iter().map(follows).collect();
+        e.exceptions = moved;
     }
-    if let (Some(until), true, true) = (rule.until, ends, by != 0) {
-        let mut last = until.add_days(by);
-        if matches!(rule.freq, Freq::Monthly | Freq::Yearly) {
-            // (A month can lack the day: the same number of occurrences.)
-            let many = endless.dates(there(before), there(before), until, &[]).len();
-            let counted = Recurrence { count: u32::try_from(many).ok().filter(|n| *n > 0), ..endless };
-            last = counted.dates(there(e), there(e), last.add_days(31), &[]).last().copied().unwrap_or(last);
-        }
-        e.recurrence = Some(Recurrence { until: Some(last), ..rule });
+    if let (Some(_), Some(rule)) = (until, e.recurrence.as_mut()) {
+        rule.until = until;
     }
 }
 

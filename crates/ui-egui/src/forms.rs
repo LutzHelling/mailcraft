@@ -1343,8 +1343,10 @@ mod event {
         }
 
         /// The start moved from one day to another: a weekly rule on the old day alone, and a
-        /// rule that counts weekdays of the month, follow it.
-        fn follow(&mut self, before: Option<Date>, now: Date) {
+        /// rule that counts weekdays of the month, follow it. So does the end of a series that is
+        /// there already (`ends`): its last occurrence stays the last.
+        fn follow(&mut self, before: Option<Date>, now: Date, ends: bool) {
+            let was = before.and_then(|b| Some((b, self.rule(b)?)));
             if self.freq == Some(Freq::Weekly)
                 && let Some(b) = before
                 && self.days == [b.weekday()]
@@ -1352,6 +1354,13 @@ mod event {
                 self.days = vec![now.weekday()];
             }
             self.nth = self.nth.map(|n| fit_nth(now, n));
+            if let (true, Some((b, was)), Some(is)) = (ends, was, self.rule(now))
+                && was.goes_by(b)
+                && is.goes_by(now)
+                && let Some(until) = was.until_moved(b, &is, now)
+            {
+                self.until = until.iso();
+            }
         }
     }
 
@@ -2442,7 +2451,7 @@ mod event {
             (self.end_date, self.end_time) = (end.date.iso(), end.time_short(twelve));
             self.minutes = minutes;
             if self.apart == 0 {
-                self.repeat.follow(self.last_start, start.date);
+                self.repeat.follow(self.last_start, start.date, self.id.is_some());
             }
             self.last_start = Some(start.date);
         }
@@ -2516,7 +2525,7 @@ mod event {
             }
             // (One occurrence that moves to another day leaves the rule of its series alone.)
             if self.apart == 0 {
-                self.repeat.follow(self.last_start, start.date);
+                self.repeat.follow(self.last_start, start.date, self.id.is_some());
             }
             self.last_start = Some(start.date);
         }

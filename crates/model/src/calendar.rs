@@ -540,6 +540,26 @@ impl Recurrence {
         Recurrence { freq, interval: 1, ..Default::default() }
     }
 
+    /// Whether the series goes by its start's own day: it names no weekday, or only the one it
+    /// starts on (`start`).
+    pub fn goes_by(&self, start: Date) -> bool {
+        self.by_day.is_empty() || self.by_day == [start.weekday()]
+    }
+
+    /// The day a series that goes by its start ends on once it starts on `to` by the rule `now`
+    /// instead of on `from` by this one: its last occurrence stays the last.
+    pub fn until_moved(&self, from: Date, now: &Recurrence, to: Date) -> Option<Date> {
+        let until = self.until?;
+        let moved = until.add_days(from.days_until(to));
+        if matches!(self.freq, Freq::Daily | Freq::Weekly) {
+            return Some(moved);
+        }
+        // (A month can lack the day: the same number of occurrences.)
+        let many = self.dates(from, from, until, &[]).len();
+        let counted = Recurrence { count: u32::try_from(many).ok().filter(|n| *n > 0), until: None, ..now.clone() };
+        Some(counted.dates(to, to, moved.max(until).add_days(62), &[]).last().copied().unwrap_or(moved))
+    }
+
     fn step(&self) -> i64 {
         i64::from(self.interval.clamp(1, 1000))
     }

@@ -369,6 +369,8 @@ fn held(raw: &str) -> Option<bool> {
         "INTERVAL" => is(values, 1),
         // (The first day of the week matters only to weeks that are left out.)
         "WKST" => read.interval <= 1 || read.freq != mailcraft_model::Freq::Weekly || matches!(values, [v] if v == "MO"),
+        // (Without its month, a yearly rule means that day of every month.)
+        "BYMONTHDAY" if read.freq == mailcraft_model::Freq::Yearly && !there.iter().any(|(k, _)| k == "BYMONTH") => false,
         "BYMONTHDAY" => month && read.nth.is_none() && is(values, start.date.day.into()),
         "BYMONTH" => read.freq == mailcraft_model::Freq::Yearly && is(values, start.date.month.into()),
         _ => false,

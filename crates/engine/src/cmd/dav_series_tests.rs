@@ -447,3 +447,60 @@ fn an_appointment_made_a_series_and_back_goes_up_and_can_be_changed_meanwhile() 
     // (The zone has rules of its own.)
     assert!(!body.contains("COUNT=3") && !body.contains("EXDATE") && body.contains("SUMMARY:Einmal"), "{body}");
 }
+
+/// The appointment window sends the rule along, with the weekday it found in the start: the skipped
+/// days go along all the same, and the end is the one that was given.
+#[test]
+fn a_series_moved_in_the_window_keeps_its_skipped_days_skipped() {
+    for (n, rule) in ["RRULE:FREQ=WEEKLY;UNTIL=20261221T080000Z", "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20261221T080000Z"].into_iter().enumerate() {
+        let (mut s, id, series, dir) = kept(&format!("window-{n}"), &weekly().replace(RULE, rule));
+        let start = s.mailbox.event(series).unwrap().start.add_days(2).iso();
+        let v = json!({"id": series, "start": start, "recurrence": {"freq": "weekly", "byDay": ["wed"], "until": "2026-12-23"}});
+        s.run("calendar.edit", &v).unwrap();
+        let up = updates(&mut s, id);
+        let back = read_back(&mut s, id, &up[0].body);
+        assert_eq!((back.exceptions, back.recurrence.unwrap().until), (vec![day("2026-11-11")], Some(day("2026-12-23"))), "{rule}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// Shown by a clock where it crosses midnight, a series moved within its day there skips what it did.
+#[test]
+fn a_series_moved_past_midnight_here_skips_the_same_days_there() {
+    let (mut s, id, series, dir) = kept("past-midnight", &weekly());
+    s.clock.offset = None;
+    s.clock.zone = Some(mailcraft_time::Zone::named("Europe/Berlin").unwrap());
+    s.settle_zone();
+    s.clock.zone = Some(mailcraft_time::Zone::named("Asia/Tokyo").unwrap());
+    assert!(s.settle_zone());
+    let before = s.mailbox.event(series).unwrap().clone();
+    assert_eq!((before.start.iso().get(..16), before.exceptions.as_slice()), (Some("2026-11-02T17:00"), [day("2026-11-09")].as_slice()));
+    s.run("calendar.move", &json!({"id": series, "start": "2026-11-03T01:00"})).unwrap();
+    assert_eq!(s.mailbox.event(series).unwrap().exceptions, [day("2026-11-10")]);
+    let body = updates(&mut s, id).remove(0).body;
+    assert!(body.contains("EXDATE;TZID=Europe/Berlin:20261109T170000\r\n"), "{body}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A server's series may start on a day its rule doesn't name: it can still change its time.
+#[test]
+fn a_series_that_starts_off_its_days_there_may_change_its_time() {
+    let (mut s, id, series, dir) = kept("off-already", &weekly().replace(RULE, "RRULE:FREQ=WEEKLY;BYDAY=TU;COUNT=8"));
+    let start = s.mailbox.event(series).unwrap().start;
+    s.run("calendar.move", &json!({"id": series, "start": start.add_minutes(60).iso()})).unwrap();
+    assert!(updates(&mut s, id)[0].body.contains("BYDAY=TU"));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// Undo and Redo of a day deleted: what goes up says each.
+#[test]
+fn a_day_deleted_undone_and_deleted_again_goes_up_once() {
+    let (mut s, id, series, dir) = kept("redo", &weekly());
+    s.run("calendar.delete", &json!({"id": series, "occurrence": "2026-11-23"})).unwrap();
+    assert!(s.undo());
+    assert!(updates(&mut s, id).is_empty());
+    assert!(s.redo());
+    let up = updates(&mut s, id);
+    assert!(up.len() == 1 && up[0].body.contains("EXDATE;TZID=Europe/Berlin:20261123T090000"));
+    let _ = std::fs::remove_dir_all(dir);
+}

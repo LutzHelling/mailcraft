@@ -559,15 +559,15 @@ fn rules_come_back_as_they_were_and_follow_the_start() {
     // A weekly rule without days is on the start's day, and moves with it.
     let mut weekly = Repeat::of(Some(&Recurrence::every(Freq::Weekly)), tue);
     assert_eq!(weekly.days, [Weekday::Tue]);
-    weekly.follow(Some(tue), day(2026, 10, 15));
+    weekly.follow(Some(tue), day(2026, 10, 15), false);
     assert_eq!(weekly.days, [Weekday::Thu]);
     // Days that were picked stay.
     weekly.days = vec![Weekday::Mon, Weekday::Thu];
-    weekly.follow(Some(day(2026, 10, 15)), tue);
+    weekly.follow(Some(day(2026, 10, 15)), tue, false);
     assert_eq!(weekly.days, [Weekday::Mon, Weekday::Thu]);
     // The second Tuesday moved to the last one.
     let mut monthly = Repeat::of(Some(&r), tue);
-    monthly.follow(Some(tue), day(2026, 10, 27));
+    monthly.follow(Some(tue), day(2026, 10, 27), false);
     assert_eq!(monthly.nth, Some(-1));
     monthly.set_freq(Some(Freq::Weekly), Some(tue));
     assert_eq!((monthly.days.as_slice(), monthly.nth, monthly.ends, monthly.count), ([Weekday::Tue].as_slice(), None, Ends::After, 12));
@@ -906,4 +906,21 @@ fn one_occurrence_shows_on_its_own_day_and_is_saved_as_that_one() {
         let f = EventForm::edit(&s, &p).unwrap();
         assert_eq!((f.scope, f.apart, f.command().1), (None, 0, json!({"id": id})), "{p}");
     }
+}
+
+/// A series moved to another day in its window: the end it shows goes along, so that the last
+/// occurrence stays the last. That of a new one is as it was typed.
+#[test]
+fn the_end_of_a_series_follows_its_start() {
+    let mut s = session();
+    let v = json!({"title": "Jour fixe", "start": "2026-11-02T09:00", "recurrence": {"freq": "weekly", "until": "2026-12-21"}});
+    let id = s.run("calendar.new", &v).unwrap()["id"].as_u64().unwrap();
+    let mut f = EventForm::edit(&s, &json!({"id": id})).unwrap();
+    f.start_date = "2026-11-04".into();
+    f.start_moved(true);
+    assert_eq!(f.command().1["recurrence"], json!({"freq": "weekly", "interval": 1, "byDay": ["wed"], "until": "2026-12-23"}));
+    f.id = None;
+    f.start_date = "2026-11-02".into();
+    f.start_moved(true);
+    assert_eq!(f.repeat.until, "2026-12-23");
 }
