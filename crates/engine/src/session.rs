@@ -1421,6 +1421,10 @@ pub struct Session {
     /// Messages whose original (#30) couldn't be read when they were written whole, each once:
     /// looked at again at the next command ([`Session::ask_for_lost_originals`]).
     pub(crate) lost_originals: std::sync::Mutex<Vec<Id>>,
+    /// The calendar servers' events whose document wasn't here, or was another version's, when the
+    /// owner went to change them (#209 D6): each account and address, and how many more reads ask
+    /// for it, until its calendar was read. Never saved.
+    pub(crate) dav_wanted: std::sync::Mutex<std::collections::HashMap<(Id, String), u8>>,
     /// The messages said to wait for the bytes they came as (#30), each said once
     /// ([`Session::first_told_held`]).
     told_held: std::sync::Mutex<HashSet<(Id, Held)>>,
@@ -1649,6 +1653,11 @@ pub struct Session {
     /// Mail here whole still has rules waiting for a later period ([`Session::rules_tick`]): the
     /// window comes back for them.
     pub rules_still_waiting: bool,
+    /// Messages whose rules wait for something of them that couldn't be read: not asked for again
+    /// until the mailbox is opened again, as a body that couldn't be, or the rules change.
+    pub(crate) rules_unread: HashSet<Id>,
+    /// The rules those waited by.
+    pub(crate) rules_unread_by: Vec<mailcraft_model::Rule>,
     /// How long one search spends bringing bodies into memory before it goes with what it has.
     pub search_time: std::time::Duration,
     /// How many bytes brought into messages are kept there ([`LOADED_MAX`]).
@@ -1690,16 +1699,21 @@ pub struct Session {
     /// is disabled, the window offers nothing, and no move is put in a request for Gmail's API.
     /// Never saved.
     pub gmail_category_moves: bool,
-    /// Whether calendar and contacts servers (CalDAV and CardDAV, #209) are switched on: the host
-    /// reads `MAILCRAFT_DAV=1` and sets it; off, their commands are disabled and the window offers
-    /// nothing. Ships off until the feature is ready. Never saved.
+    /// Whether calendar servers (CalDAV, #209) are read: a preview, on in the desktop app
+    /// ([`Session::switch_dav`]) and off everywhere else. Off, their commands are disabled and the
+    /// window offers nothing. On, nothing is sent until the owner gives an account a server.
+    /// Never saved.
     pub dav_enabled: bool,
+    /// Whether changes may go up to calendar servers (#209 D6): off unless the desktop app is
+    /// started with `MAILCRAFT_DAV=1`. Ask [`Session::dav_writes_on`], not this. Never saved.
+    pub dav_writes: bool,
     /// When each account's calendar server was last asked which calendars it has (Unix seconds):
     /// the homes are listed again after an hour ([`crate::cmd::dav_sync`]). Never saved.
     pub dav_listed: std::collections::HashMap<Id, i64>,
     /// When each account's calendar server was last asked for anything (a Unix time that goes up
-    /// by at least one at each ask): the one asked longest ago is next, so that every account has its turn. Never saved.
-    pub dav_asked: std::collections::HashMap<Id, i64>,
+    /// by at least one at each ask): the one asked longest ago is next, so that every account has its turn.
+    /// And how many times, so that each of its calendars has its turn at being read first. Never saved.
+    pub dav_asked: std::collections::HashMap<Id, (i64, usize)>,
     /// Resources of a calendar server read in that no event here names, by account and address:
     /// one without an ETag (read again after a day, since nothing else shows that it changed) or
     /// one that gave no event (a to-do, a document that isn't a calendar), so that it is not
@@ -1714,10 +1728,12 @@ pub struct Session {
     /// D6): one changed or taken back while the request was out is settled once the answer comes. Never
     /// saved: a request out when the program ends brings no answer.
     pub dav_sent: std::collections::HashMap<Id, mailcraft_model::Event>,
-    /// Each new event sent again before an answer to an earlier try came, as that earlier try sent
-    /// it (#209 D6): the server may have made it from that one, and says so by having it already.
-    /// Never saved.
-    pub dav_first_sent: std::collections::HashMap<Id, mailcraft_model::Event>,
+    /// The events of [`Session::dav_sent`] that had gone before without an answer (#209 D6): a
+    /// server that says they changed there may mean that earlier try. Never saved.
+    pub dav_again: std::collections::HashSet<Id>,
+    /// For each account, the sync token and change tag each collection was last asked from (#209
+    /// D6), until the answer comes. Never saved.
+    pub dav_asked_from: std::collections::HashMap<Id, std::collections::HashMap<String, (String, String)>>,
     /// The width and theme each message was last read at in each place (the reading pane, a window
     /// of its own), whether its text part was shown instead of its HTML, and when it was last said
     /// ([`Session::read_at`]): a reply or forward quotes it as it was read where it was asked for,
@@ -1872,6 +1888,7 @@ impl Session {
             view: ViewState::default(),
             sel: Selection::default(),
             lost_originals: std::sync::Mutex::default(),
+            dav_wanted: std::sync::Mutex::default(),
             told_held: std::sync::Mutex::default(),
             send_counts: std::sync::Mutex::default(),
             compose: None,
@@ -1949,6 +1966,8 @@ impl Session {
             rule_left: mailcraft_model::RuleWork::default(),
             rule_given: None,
             rules_still_waiting: false,
+            rules_unread: HashSet::new(),
+            rules_unread_by: Vec::new(),
             search_time: SEARCH_TIME,
             loaded_budget: LOADED_MAX,
             resident: std::collections::VecDeque::new(),
@@ -1962,12 +1981,14 @@ impl Session {
             date_region: None,
             gmail_category_moves: crate::gmail::GMAIL_CATEGORY_MOVES,
             dav_enabled: false,
+            dav_writes: false,
             dav_listed: Default::default(),
             dav_asked: Default::default(),
             dav_seen: Default::default(),
             dav_generation: Default::default(),
             dav_sent: Default::default(),
-            dav_first_sent: Default::default(),
+            dav_again: Default::default(),
+            dav_asked_from: Default::default(),
             read_at: HashMap::new(),
             drawn_checked: HashSet::new(),
             read_count: 0,
@@ -1978,6 +1999,21 @@ impl Session {
         s.normalize();
         s.find_opaque_to_read_again();
         s
+    }
+
+    /// Calendar servers (#209) as the desktop app has them, from what `MAILCRAFT_DAV` says: read
+    /// unless it is `0`, and written to only when it is `1`.
+    pub fn switch_dav(&mut self, said: Option<&str>) {
+        let said = said.map(str::trim);
+        self.dav_enabled = said != Some("0");
+        self.dav_writes = said == Some("1");
+    }
+
+    /// Whether a change made here may be sent to a calendar server (#209 D6). The one place this
+    /// is decided: whatever lets a server's calendar be changed, or puts a change in a request,
+    /// asks here and never `dav_enabled`, which only says that calendars are read.
+    pub fn dav_writes_on(&self) -> bool {
+        self.dav_enabled && self.dav_writes
     }
 
     /// A session on an empty mailbox with one local account.
@@ -2099,7 +2135,7 @@ impl Session {
         // What was sent to a calendar server and is still to be answered (#209 D6) moves as the
         // events do, so that its answer finds only what really changed here since.
         if let Some(from) = from.filter(|from| *from != zone && !zone.is_local()) {
-            for sent in self.dav_sent.values_mut().chain(self.dav_first_sent.values_mut()) {
+            for sent in self.dav_sent.values_mut() {
                 if let Some((fresh, _)) = sent.rebased(from, zone) {
                     *sent = fresh;
                 }
@@ -3017,6 +3053,11 @@ impl Session {
         source.fetch(path, r).map_err(CmdError::Failed)
     }
 
+    /// Whether `r`, which couldn't be fetched, is surely gone for good ([`crate::io::ContentSource::gone`]).
+    pub(crate) fn is_gone(&self, r: &ContentRef) -> bool {
+        self.content_origin().is_ok_and(|(path, source)| source.gone(path, r))
+    }
+
     /// Prepare an attachment read that the desktop can execute off the UI thread.
     pub fn attachment_reader(&self, attachment: &Attachment) -> Result<impl Fn() -> Result<Arc<Vec<u8>>, CmdError> + Send + Sync + use<>, CmdError> {
         let stored = match attachment.kept.filter(|_| attachment.data.is_empty()) {
@@ -3297,6 +3338,18 @@ impl Session {
             self.want_original(m.id);
         }
         held
+    }
+
+    /// The document of the calendar server's event `e` isn't here: it is fetched again with the
+    /// account's next reads, whatever its ETag ([`crate::cmd::dav_sync`]).
+    pub(crate) fn want_document(&self, e: &mailcraft_model::Event) {
+        // (Without a mailbox file there is no place to keep it.)
+        if self.path.is_some()
+            && let Ok(mut wanted) = self.dav_wanted.lock()
+            && wanted.len() < mailcraft_model::dav_down::MAX_KNOWN
+        {
+            wanted.insert((e.origin.account, crate::cmd::dav_sync::resource_of(&e.origin.id).to_string()), crate::cmd::dav_sync::WANTED_READS);
+        }
     }
 
     /// Message `id`'s original couldn't be read (#30): it is asked for again at the next command
@@ -4488,8 +4541,12 @@ impl Session {
         self.searched_for = None;
         self.saved_whole.clear();
         self.kept_for_now.clear();
+        self.rules_unread.clear();
         if let Ok(lost) = self.lost_originals.get_mut() {
             lost.clear();
+        }
+        if let Ok(wanted) = self.dav_wanted.get_mut() {
+            wanted.clear();
         }
         if let Ok(told) = self.told_held.get_mut() {
             told.clear();
@@ -4509,7 +4566,8 @@ impl Session {
         self.dav_asked.clear();
         self.dav_seen.clear();
         self.dav_sent.clear();
-        self.dav_first_sent.clear();
+        self.dav_again.clear();
+        self.dav_asked_from.clear();
         // The background fetch's waits and offline flag were the old mailbox's.
         self.driver.fetch.forget();
         self.openings = self.openings.wrapping_add(1);
@@ -4775,6 +4833,25 @@ impl Session {
         let now = std::mem::take(&mut self.mailbox);
         let (back, said) = crate::undo::keep_in_step(u.mailbox, &u.touched, &now, self.interface_language);
         self.mailbox = back;
+        // (A calendar server's read under way says only what is new since events that a calendar
+        // put back hasn't, or that went with a change of zone: it isn't taken in, #209.)
+        let mut behind: std::collections::BTreeSet<Id> = crate::undo::dav_back(&self.mailbox, &now).map(|(account, _)| account).collect();
+        // (What went may be gone from the server: whether it is there is asked at the next read.)
+        self.dav_listed.retain(|account, _| !behind.contains(account));
+        if self.mailbox.zone != now.zone {
+            behind.extend(self.mailbox.accounts.iter().filter(|a| a.dav.is_some()).map(|a| a.id));
+        }
+        for account in behind {
+            let generation = self.dav_generation.entry(account).or_default();
+            *generation = generation.wrapping_add(1);
+        }
+        // (A calendar of its server's that this mailbox lacks is asked for at once, not at the
+        // next listing in its turn.)
+        for c in now.calendars.iter().filter(|c| crate::cmd::remote::from_dav(&now, c)) {
+            if !self.mailbox.calendars.iter().any(|have| (have.origin.account, &have.origin.id) == (c.origin.account, &c.origin.id)) {
+                self.dav_listed.remove(&c.origin.account);
+            }
+        }
         self.recount(&now);
         // The counts of the mailbox as it was, brought in step with what this puts back, under
         // the revision after (rather than counted again over every message).
@@ -4792,6 +4869,11 @@ impl Session {
             .and_then(|(_, mut counts)| Arc::make_mut(&mut counts).apply(&changes).then_some((after, counts)));
         self.undo_said = said;
         self.tell_events_again(&now, &u.touched);
+        crate::cmd::dav_sync::after_undo(&mut self.mailbox, &now);
+        // (A read that is out was asked before this: what it brings is taken in, and asked again.)
+        for (token, _) in self.dav_asked_from.values_mut().flat_map(|from| from.values_mut()) {
+            token.push('\n');
+        }
         // The contacts it puts back go to their servers as such (#1917): undone after a change
         // went up, the server is told the opposite.
         let (no_room, read_only) = crate::cmd::contacts_remote::after_undo(&mut self.mailbox, &now, &u.touched);

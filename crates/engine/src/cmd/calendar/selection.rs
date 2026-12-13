@@ -541,7 +541,13 @@ fn checked(s: &Session, v: &Value) -> Result<Checked, CmdError> {
             ));
         }
         if cut {
-            super::writable(s, r.event.calendar)?;
+            if *destination == r.event.calendar && remote::dav_addable(&s.mailbox, *destination) {
+                // (At another time in the same calendar of a calendar server, as `calendar.move`.)
+                super::may_alter(s, &r.event)?;
+                super::document_kept(s, &r.event, false)?;
+            } else {
+                super::writable(s, r.event.calendar)?;
+            }
             if r.event.recurrence.is_some() && *destination != r.event.calendar {
                 return Err(fail(
                     "One occurrence of a series can't be moved to another calendar than the rest of the series. Cut the whole series, or copy this day instead.",
@@ -572,7 +578,10 @@ fn checked(s: &Session, v: &Value) -> Result<Checked, CmdError> {
         } else {
             stays.push(false);
         }
-        super::writable(s, *destination)?;
+        if cut && *destination != r.event.calendar && super::served(s, *destination) {
+            super::fits_server(s, &Event { calendar: *destination, ..(*r.event).clone() })?;
+        }
+        remote::writable_for_new(s, *destination)?;
     }
     // A cut of which nothing would move moves nothing; one where some items stay where they are
     // (all-day ones on their days while the timed ones move within the day) moves the rest.
@@ -844,9 +853,8 @@ pub(super) fn delete_selected(s: &mut Session, v: &Value) -> CmdResult {
         // (As a single delete asks it: a calendar the account may only read, or a copy of one on
         // the web, #209.)
         super::may_alter(s, &r.event)?;
+        super::document_kept(s, &r.event, true)?;
         if let Some(day) = r.item.day {
-            // (A calendar server's series skips it: a change of its document, which must be here.)
-            super::document_kept(s, &r.event)?;
             // Every day of this series that the batch takes, not just this one, has to fit.
             let more = resolved.iter().filter(|other| other.event.id == r.event.id && other.item.day.is_some()).count();
             if r.event.exceptions.len().saturating_add(more) > super::MAX_SERIES_EXCEPTIONS {
@@ -883,7 +891,7 @@ pub(super) fn delete_selected(s: &mut Session, v: &Value) -> CmdResult {
                 // (A calendar server's series skips it: the series is changed there, as it was
                 // before the batch, so each of its days goes up in the one change.)
                 if super::kept_by(s, before).is_some() && remote::dav_addable(&s.mailbox, before.calendar) {
-                    remote::note_changed(&mut s.mailbox, before, &here)?;
+                    super::changed(s, before)?;
                 } else if super::kept_by(s, before).is_some() && !before.origin.id.is_empty() {
                     let response = if answering { Response::Declined } else { Response::None };
                     remote::note_occurrence_gone(s, before, day, response, send, &note)?;
@@ -902,8 +910,7 @@ pub(super) fn delete_selected(s: &mut Session, v: &Value) -> CmdResult {
                     remote::note_responded(&mut s.mailbox, before, Response::Declined, send, &note)?;
                     said.push(json!({"id": before.id, "response": Response::Declined}));
                 } else {
-                    let sent = crate::cmd::dav_sync::as_sent(s, before.id);
-                    remote::note_deleted(&mut s.mailbox, before, sent)?;
+                    remote::note_deleted(&mut s.mailbox, before)?;
                     if send && cancels.contains(&r.item) {
                         approvals.push(before);
                     }

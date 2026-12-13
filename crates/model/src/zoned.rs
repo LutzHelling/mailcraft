@@ -368,7 +368,7 @@ impl Mailbox {
         }
         // What waits to be sent, and what was sent and is yet to be seen on the server (the
         // event a deletion took away): the same moments as before.
-        let waiting = self.event_changes.iter_mut().filter_map(|change| change.base.as_deref_mut());
+        let waiting = self.event_changes.iter_mut().flat_map(|change| change.base.as_deref_mut().into_iter().chain(&mut change.tried));
         let sent = self.event_checks.iter_mut().filter_map(|check| check.base.as_deref_mut());
         for base in waiting.chain(sent) {
             if let Some((fresh, _)) = base.rebased(from, to) {

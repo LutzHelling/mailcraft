@@ -110,6 +110,62 @@ fn a_job_is_started_with_the_homes_passwords_and_its_answer_is_taken_in_once() {
     assert!(a.dav_passwords.is_empty());
 }
 
+/// On by default, and still the host is asked for no read and no search until the owner gives an
+/// account a calendar server (#209).
+#[test]
+fn an_untouched_install_asks_no_server_for_anything() {
+    let mut session = Session::at(mailcraft_engine::sample::mailbox(NOW, 0), NOW, 0);
+    session.switch_dav(None);
+    assert!(session.dav_enabled);
+    let store = Arc::new(crate::dav_secret_read_tests::Store::default());
+    let read = || store.asked.load(std::sync::atomic::Ordering::SeqCst);
+    let mut a = MailApp::new(session, Services { secrets: Some(store.clone()), ..Services::default() });
+    a.autosave = false;
+    let started = Arc::new(Mutex::new(0usize));
+    let (jobs, searches) = (started.clone(), started.clone());
+    a.services.dav = Some(Box::new(move |_| {
+        *jobs.lock().unwrap() += 1;
+        std::sync::mpsc::channel().1
+    }));
+    a.services.dav_find = Some(Box::new(move |_| {
+        *searches.lock().unwrap() += 1;
+        std::sync::mpsc::channel().1
+    }));
+    let mut id = 0;
+    for email in ["ada@icloud.com", "ada@fastmail.com", "ada@example.org"] {
+        id = a.execute("account.add", json!({"email": email, "incoming": {"host": "imap.example.org"}})).unwrap()["id"].as_u64().unwrap();
+        a.passwords.insert(id, "mail".into());
+    }
+    let look = |a: &mut MailApp| {
+        for _ in 0..3 {
+            a.dav.next = 0.0;
+            a.dav_tick();
+        }
+    };
+    look(&mut a);
+    // Looking at the settings is not setting a server up.
+    a.execute("ui.dialog", json!({"name": "davSettings", "id": id})).unwrap();
+    assert!(a.dialog.is_some());
+    look(&mut a);
+    assert_eq!(*started.lock().unwrap(), 0);
+    assert!(!a.dav.secrets.is_reading());
+    assert_eq!(read(), 0, "nothing is looked up in the credential store");
+    // (The same window does ask once there is a server.)
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{HOME}/cal/ada/")]})).unwrap();
+    look(&mut a);
+    assert_eq!(*started.lock().unwrap(), 1);
+    // (And the store is asked once a server has a password of its own.)
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{HOME}/cal/ada/")], "separatePassword": true})).unwrap();
+    for _ in 0..2_000 {
+        look(&mut a);
+        if read() > 0 {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(1));
+    }
+    assert_eq!(read(), 1);
+}
+
 #[test]
 fn nothing_starts_while_the_feature_is_off_or_without_a_host() {
     let (mut a, _) = app(false);
@@ -150,6 +206,8 @@ fn failing_job(a: &mut MailApp, problem: mailcraft_model::DavProblem) -> Arc<Mut
             server: job.ask.server.clone(),
             generation: job.ask.generation,
             problem,
+            // (It refuses what it was sent.)
+            refused: job.passwords.keys().cloned().collect(),
             ..Default::default()
         };
         send.send(DavDone { download }).unwrap();
@@ -189,6 +247,34 @@ fn a_password_the_server_refused_is_not_sent_again_until_the_owner_gives_another
     a.dav_tick();
     assert_eq!(jobs.lock().unwrap().len(), 3);
     assert_eq!(jobs.lock().unwrap()[2].get(HOME).map(String::as_str), Some("new"));
+}
+
+/// A read that needed a password waits its back-off only while there is none: given one, the mail
+/// password too, the account is read at the next job. One the server refuses then is not sent again.
+#[test]
+fn a_password_typed_after_one_was_needed_ends_the_back_off() {
+    let (mut a, id) = app(false);
+    let jobs = failing_job(&mut a, mailcraft_model::DavProblem::NeedsPassword);
+    let ticks = |a: &mut MailApp| {
+        for _ in 0..3 {
+            a.dav.next = 0.0;
+            a.dav_tick();
+            a.dav_tick();
+        }
+    };
+    ticks(&mut a);
+    assert_eq!(jobs.lock().unwrap().len(), 1, "it waits while there is no password");
+    let jobs = failing_job(&mut a, mailcraft_model::DavProblem::WrongPassword);
+    a.passwords.insert(id, "mail".into());
+    ticks(&mut a);
+    assert_eq!(jobs.lock().unwrap().len(), 1, "read at once, and not again");
+    assert_eq!(jobs.lock().unwrap()[0].get(HOME).map(String::as_str), Some("mail"));
+    // Nor does the same password end it when the server says again that it needs one.
+    let (mut a, id) = app(false);
+    a.passwords.insert(id, "mail".into());
+    let jobs = failing_job(&mut a, mailcraft_model::DavProblem::NeedsPassword);
+    ticks(&mut a);
+    assert_eq!(jobs.lock().unwrap().len(), 1);
 }
 
 #[test]
@@ -250,6 +336,7 @@ fn one_account_in_trouble_does_not_hold_up_another() {
             server: job.ask.server.clone(),
             generation: job.ask.generation,
             problem,
+            refused: if problem == mailcraft_model::DavProblem::WrongPassword { job.passwords.keys().cloned().collect() } else { Vec::new() },
             ..Default::default()
         };
         send.send(DavDone { download }).unwrap();
@@ -353,6 +440,39 @@ fn r_a_job_whose_thread_died_is_trouble_and_waits_its_back_off() {
     assert!(a.dav.trouble.contains_key(&id), "not tried again every minute");
 }
 
+/// The same after the account's servers were changed in the session: nothing in the stand-in for its
+/// answer says it was asked under other settings. And one changed while the job was out still does.
+#[test]
+fn a_job_whose_thread_died_waits_its_back_off_after_the_servers_were_changed() {
+    let (mut a, id) = app(false);
+    a.passwords.insert(id, "mail".into());
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{HOME}/cal/other/")]})).unwrap();
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{HOME}/cal/ada/")]})).unwrap();
+    assert_ne!(a.session.dav_generation.get(&id).copied().unwrap_or(0), 0);
+    let starts: Arc<Mutex<u32>> = Arc::default();
+    let seen = starts.clone();
+    a.services.dav = Some(Box::new(move |_| {
+        *seen.lock().unwrap() += 1;
+        std::sync::mpsc::channel().1
+    }));
+    for _ in 0..6 {
+        a.dav.next = 0.0;
+        a.dav_tick();
+    }
+    assert_eq!(*starts.lock().unwrap(), 1, "asked once, then its back-off");
+    assert_eq!(a.dav.trouble.get(&id).map(|(failing, _)| *failing), Some(1));
+    assert_eq!(a.dav_trouble(id), Some(mailcraft_model::DavProblem::Unreachable), "File › Info says it");
+    // Asked again after the back-off, and the servers put away and set again while it is out.
+    a.dav.trouble.clear();
+    a.dav.next = 0.0;
+    a.dav_tick();
+    assert_eq!(*starts.lock().unwrap(), 2);
+    a.execute("account.davOff", json!({"id": id})).unwrap();
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{HOME}/cal/ada/")]})).unwrap();
+    a.dav_tick();
+    assert!(!a.dav.trouble.contains_key(&id), "it says nothing of the account as it is now");
+}
+
 #[test]
 fn no_job_starts_while_the_credential_store_is_still_being_read() {
     // The first job of a session came before the store's answer, ended in `NeedsPassword` and
@@ -430,23 +550,25 @@ fn a_calendar_servers_calendar_that_takes_new_events_shows_no_lock() {
         ..Default::default()
     };
     a.execute("sync.applyDav", json!({"result": download})).unwrap();
-    let lock = |name: &str| {
+    let lock = |a: &MailApp, name: &str| {
         let c = a.session.mailbox.calendars.iter().find(|c| c.name == name).unwrap();
-        crate::calendar_view::read_only(&a, c.id)
+        crate::calendar_view::read_only(a, c.id)
     };
-    assert!(!lock("work"), "new events go into it");
-    assert!(lock("shared"), "it can only be read");
+    assert!(lock(&a, "work"), "nothing goes up");
+    a.session.switch_dav(Some("1"));
+    assert!(!lock(&a, "work"), "new events go into it");
+    assert!(lock(&a, "shared"), "it can only be read");
 }
 
 /// A job whose answer, `problem` and the origins that took their password, waits until the test
 /// lets it go; and the passwords each job was given.
-fn held_job(a: &mut MailApp, problem: mailcraft_model::DavProblem, took: &[&str]) -> (Jobs, std::sync::mpsc::Sender<()>) {
+fn held_job(a: &mut MailApp, problem: mailcraft_model::DavProblem, took: &[&str], refused: &[&str]) -> (Jobs, std::sync::mpsc::Sender<()>) {
     type Answer = (std::sync::mpsc::Sender<DavDone>, DavDownload);
     let jobs: Jobs = Arc::default();
     let seen = jobs.clone();
     let (go, wait) = std::sync::mpsc::channel::<()>();
     let waiting: Arc<Mutex<Vec<Answer>>> = Arc::default();
-    let took: Vec<String> = took.iter().map(|o| o.to_string()).collect();
+    let [took, refused] = [took, refused].map(|list| list.iter().map(|o| o.to_string()).collect::<Vec<_>>());
     let answers = waiting.clone();
     std::thread::spawn(move || {
         while wait.recv().is_ok() {
@@ -465,6 +587,7 @@ fn held_job(a: &mut MailApp, problem: mailcraft_model::DavProblem, took: &[&str]
             generation: job.ask.generation,
             problem,
             signed_in: took.clone(),
+            refused: refused.clone(),
             ..Default::default()
         };
         waiting.lock().unwrap().push((send, download));
@@ -490,7 +613,7 @@ fn until_taken_in(a: &mut MailApp, id: Id) {
 #[test]
 fn a_password_given_while_the_refused_job_was_out_is_kept() {
     let (mut a, id) = app(true);
-    let (jobs, go) = held_job(&mut a, mailcraft_model::DavProblem::WrongPassword, &[]);
+    let (jobs, go) = held_job(&mut a, mailcraft_model::DavProblem::WrongPassword, &[], &[HOME]);
     a.dav_passwords.insert((id, HOME.into()), "old".into());
     a.dav_tick();
     assert_eq!(jobs.lock().unwrap().len(), 1, "the job is out with the old password");
@@ -505,7 +628,7 @@ fn a_password_given_while_the_refused_job_was_out_is_kept() {
 fn a_server_that_took_its_password_keeps_it_when_another_refuses() {
     let (mut a, id) = app(true);
     a.execute("account.davSet", json!({"id": id, "contactHomes": [format!("{OTHER}/card/ada/")]})).unwrap();
-    let (_, go) = held_job(&mut a, mailcraft_model::DavProblem::WrongPassword, &[HOME]);
+    let (_, go) = held_job(&mut a, mailcraft_model::DavProblem::WrongPassword, &[HOME], &[OTHER]);
     a.dav_passwords.insert((id, HOME.into()), "calendars".into());
     a.dav_passwords.insert((id, OTHER.into()), "contacts".into());
     a.dav_tick();
@@ -513,4 +636,142 @@ fn a_server_that_took_its_password_keeps_it_when_another_refuses() {
     until_taken_in(&mut a, id);
     assert_eq!(a.dav_password(id, HOME).as_deref(), Some("calendars"), "taken, and still held");
     assert_eq!(a.dav_password(id, OTHER), None, "refused: not held");
+}
+
+#[test]
+fn a_server_the_job_never_signed_in_to_keeps_its_password_when_another_refuses() {
+    let (mut a, id) = app(true);
+    a.execute("account.davSet", json!({"id": id, "contactHomes": [format!("{OTHER}/card/ada/")]})).unwrap();
+    let (_, go) = held_job(&mut a, mailcraft_model::DavProblem::WrongPassword, &[], &[HOME]);
+    a.dav_passwords.insert((id, HOME.into()), "calendars".into());
+    a.dav_passwords.insert((id, OTHER.into()), "contacts".into());
+    a.dav_tick();
+    go.send(()).unwrap();
+    until_taken_in(&mut a, id);
+    assert_eq!(a.dav_password(id, HOME), None, "refused: not held");
+    assert_eq!(a.dav_password(id, OTHER).as_deref(), Some("contacts"), "nothing is known of it");
+}
+
+/// #2689: an address with no calendars is said once, in the status bar too, and is asked again at
+/// growing intervals; another address set by a command is read at once, and a good run ends it.
+#[test]
+fn an_address_without_calendars_is_said_once_and_backs_off_until_it_is_changed_or_works() {
+    use mailcraft_model::DavProblem as P;
+    let (mut a, id) = app(false);
+    a.passwords.insert(id, "mail".into());
+    let run = |a: &mut MailApp, problem: P| {
+        a.status_msg = None;
+        let jobs = failing_job(a, problem);
+        a.dav.next = 0.0;
+        a.dav_tick();
+        a.dav_tick();
+        (jobs.lock().unwrap().len(), say(a))
+    };
+    let (jobs, said) = run(&mut a, P::NotCalendarServer);
+    assert_eq!(jobs, 1);
+    assert!(said.contains("No calendars were found") && !said.contains("dav.example.org"), "{said:?}");
+    assert_eq!(run(&mut a, P::NotCalendarServer), (0, String::new()), "in its back-off");
+    let first = a.dav.trouble[&id];
+    a.dav.trouble.insert(id, (first.0, 0.0));
+    assert_eq!(run(&mut a, P::NotCalendarServer), (1, String::new()), "said once");
+    let second = a.dav.trouble[&id];
+    assert!(second.0 == 2 && second.1 > first.1 + 30_000.0, "a longer wait: {first:?} {second:?}");
+    // Put right by the command, not the window: no wait, and nothing is said of the old address.
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{HOME}/calendars/ada/")]})).unwrap();
+    let (jobs, said) = run(&mut a, P::None);
+    assert_eq!((jobs, said.as_str()), (1, ""));
+    assert!(!a.dav.trouble.contains_key(&id) && a.dav_trouble(id).is_none());
+}
+
+/// The back-off goes with the settings it was for; that a password was refused stays said, and
+/// the password unsent, when the same settings come back.
+#[test]
+fn a_refused_password_stays_refused_when_the_same_server_is_set_again() {
+    let (mut a, id) = app(false);
+    a.passwords.insert(id, "mail".into());
+    let jobs = failing_job(&mut a, mailcraft_model::DavProblem::WrongPassword);
+    a.dav_tick();
+    a.dav_tick();
+    a.execute("account.davOff", json!({"id": id})).unwrap();
+    a.execute("account.davSet", json!({"id": id, "calendarHomes": [format!("{HOME}/cal/ada/")]})).unwrap();
+    a.dav.next = 0.0;
+    a.dav_tick();
+    a.dav_tick();
+    assert_eq!(jobs.lock().unwrap().len(), 1);
+    assert_eq!(a.dav_trouble(id), Some(mailcraft_model::DavProblem::WrongPassword));
+}
+
+/// A change of whose password it is, by command alone, ends the wait too: it is no other server, but
+/// the mail password may now go where one of the servers' own was missing.
+#[test]
+fn the_wait_for_a_password_ends_when_the_servers_take_the_mail_password() {
+    let (mut a, id) = app(true);
+    a.passwords.insert(id, "mail".into());
+    let _ = failing_job(&mut a, mailcraft_model::DavProblem::NeedsPassword);
+    a.dav_tick();
+    a.dav_tick();
+    assert!(a.dav.trouble.contains_key(&id));
+    a.execute("account.davSet", json!({"id": id, "separatePassword": false})).unwrap();
+    let jobs = failing_job(&mut a, mailcraft_model::DavProblem::None);
+    a.dav.next = 0.0;
+    a.dav_tick();
+    a.dav_tick();
+    let given = jobs.lock().unwrap().iter().map(|passwords| passwords.get(HOME).cloned()).collect::<Vec<_>>();
+    assert_eq!(given, [Some("mail".to_string())]);
+    assert!(a.dav_trouble(id).is_none());
+}
+
+/// While one account's calendars still arrive, the turns in between are that account's: another
+/// is asked no more often than without it, all being well, full or failing.
+#[test]
+fn an_account_that_still_arrives_does_not_hurry_another() {
+    use mailcraft_model::DavProblem;
+    for other in [DavProblem::None, DavProblem::Full, DavProblem::ServerErrors, DavProblem::Limits] {
+        let (mut a, first) = app(false);
+        let second =
+            a.execute("account.add", json!({"email": "bo@example.org", "incoming": {"host": "imap.example.org"}})).unwrap()["id"].as_u64().unwrap();
+        a.execute("account.davSet", json!({"id": second, "calendarHomes": [format!("{HOME}/cal/bo/")]})).unwrap();
+        let asked: Arc<Mutex<Vec<Id>>> = Arc::default();
+        let seen = asked.clone();
+        a.services.dav = Some(Box::new(move |job: DavJob| {
+            seen.lock().unwrap().push(job.ask.account);
+            let (send, receive) = std::sync::mpsc::channel();
+            let mut download = DavDownload {
+                account: job.ask.account,
+                email: job.ask.email.clone(),
+                server: job.ask.server.clone(),
+                generation: job.ask.generation,
+                problem: other,
+                ..Default::default()
+            };
+            if job.ask.account == first {
+                let collection = format!("{HOME}/cal/ada/work/");
+                let change = DavChange { href: format!("{collection}a.ics"), gone: true, ..Default::default() };
+                download.problem = DavProblem::Limits;
+                download.collections = vec![DavRead { href: collection, state: DavReadState::Read, changes: vec![change], ..Default::default() }];
+            }
+            send.send(DavDone { download }).unwrap();
+            receive
+        }));
+        // (The first two turns are the two accounts' in their turn.)
+        for _ in 0..2 {
+            a.dav.next = 0.0;
+            a.dav_tick();
+            a.dav_tick();
+        }
+        let turns = |a: &mut MailApp, asked: &Mutex<Vec<Id>>| {
+            asked.lock().unwrap().clear();
+            for _ in 0..6 {
+                assert!(a.dav.next < crate::now_ms() + 10_000.0, "{other:?}: there is more");
+                a.dav.next = crate::now_ms() - 1.0;
+                a.dav_tick();
+                a.dav_tick();
+            }
+            asked.lock().unwrap().clone()
+        };
+        assert_eq!(turns(&mut a, &asked), [first; 6], "{other:?}");
+        // Its own turn comes all the same.
+        a.dav.turn = crate::now_ms() - 1.0;
+        assert_eq!(turns(&mut a, &asked), [second, first, first, first, first, first], "{other:?}");
+    }
 }

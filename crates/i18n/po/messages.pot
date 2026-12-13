@@ -492,6 +492,13 @@ msgstr ""
 msgid "A certificate or key to sign with is chosen"
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "A change still waiting to be sent to the previous calendar server is lost: {titles}."
+msgid_plural "Changes to {n} events still waiting to be sent to the previous calendar server are lost: {titles}."
+msgstr[0] ""
+msgstr[1] ""
+
 #. what a command says
 #: crates/engine/src/sync_driver/calendar_plan.rs
 msgid "A change to a shared mailbox's calendar was refused: this account may not edit it. It is tried once more, and then put back."
@@ -548,8 +555,13 @@ msgid "A date"
 msgstr ""
 
 #. what a command says
+#: crates/engine/src/cmd/remote.rs
+msgid "A day of a series on a calendar server that was changed on its own can't be changed from here yet: change it on the server."
+msgstr ""
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs
-msgid "A day of a series on a calendar server that was changed on its own can't be deleted from here yet: delete the whole series, or that day on the server."
+msgid "A day of a series on a calendar server that was changed on its own can't be deleted from here yet: delete it on the server."
 msgstr ""
 
 #. interface
@@ -780,11 +792,6 @@ msgstr ""
 #. what a command says
 #: crates/engine/src/cmd/calendar/selection.rs
 msgid "A series and one of its days are both named; nothing was changed."
-msgstr ""
-
-#. what a command says
-#: crates/engine/src/cmd/remote.rs
-msgid "A series on a calendar server with a day changed on its own can't be changed from here yet: change it on the server."
 msgstr ""
 
 #. what a command says
@@ -2095,6 +2102,11 @@ msgstr ""
 msgid "Ask to be told when the message reaches the recipient's mailbox. A JMAP account does not ask yet"
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Ask to keep tasks, rules and settings in step with Outlook"
+msgstr ""
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PicturesSettings.kt
 msgid "Asked first"
@@ -2737,6 +2749,16 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
 msgid "Calendars and contacts: {server}"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "Calendars from Google can't be read this way. Type the address of another server that keeps calendars for you."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "Calendars from another server: not set up"
 msgstr ""
 
 #. interface
@@ -5844,7 +5866,7 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
-msgid "Find signs in to one server at a time: leave one of the two addresses empty, or save and give each server its password in File › Info."
+msgid "Find signs in to one server at a time: leave one of the two addresses empty."
 msgstr ""
 
 #. interface
@@ -8057,6 +8079,11 @@ msgstr ""
 #. what a command says
 #: crates/model/src/sync/progress.rs
 msgid "Keeping a copy of what was sent"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "Keeping in step"
 msgstr ""
 
 #. interface
@@ -10389,6 +10416,16 @@ msgid "No calendar or contacts server was found for this address. Type the serve
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/dav_job.rs
+msgid "No calendars were found at the address kept for {account}. File › Info says what to do."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "No calendars were found at this address: it may not be the calendars' folder. Find, in Change…, looks for the right one. If that finds nothing, clear the address and try Find again."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/forms.rs
 msgid "No categories yet"
 msgstr ""
@@ -10719,6 +10756,11 @@ msgid "No window shows a message file"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/server_sync.rs
+msgid "No, Don't Ask Again"
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
 msgid "Nobody has proposed another time."
 msgstr ""
@@ -10806,6 +10848,11 @@ msgstr ""
 #. command label, interface
 #: crates/engine/src/cmd/mail.rs crates/ui-egui/src/ribbon.rs
 msgid "Not Junk"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/server_sync.rs
+msgid "Not Now"
 msgstr ""
 
 #. what a command says
@@ -12541,6 +12588,11 @@ msgstr ""
 msgid "Preview lines in the message list"
 msgstr ""
 
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "Preview: calendars are read-only for now, and contacts aren't read yet."
+msgstr ""
+
 #. android, interface
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
 msgid "Previous"
@@ -14088,7 +14140,12 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
-msgid "Saving sends nothing itself. MailCraft then reads the servers on its own."
+msgid "Saving sends nothing itself. MailCraft then reads the calendars on its own."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "Saving sends nothing. Contacts aren't read yet: the address is kept for when they are."
 msgstr ""
 
 #. interface
@@ -16897,6 +16954,11 @@ msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/remote.rs
+msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/remote.rs
 msgid "The calendar \"{name}\" on the calendar server can only be read: the server doesn't let this account change it."
 msgstr ""
 
@@ -17186,7 +17248,7 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
-msgid "The contacts are on another server: File › Info asks for its password."
+msgid "The contacts are on another server. Its password isn't needed yet."
 msgstr ""
 
 #. interface, what a command says
@@ -18036,6 +18098,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/forms.rs
 msgid "The series needs a day to end by"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The series would start on a day it doesn't repeat on: choose another day, or change its repetition too."
 msgstr ""
 
 #. interface
@@ -18904,7 +18971,17 @@ msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs
-msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be changed from here: change it on the server."
+msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be changed from here now. It is read again: try again in a few minutes, or change it on the server."
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/calendar.rs
+msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be deleted from here now. It is read again: try again in a few minutes, or delete it on the server."
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/remote.rs
+msgid "This appointment's document on the calendar server holds more than MailCraft shows of it (more days, people, or more than one appointment), so it can't be changed or deleted from here: do that on the server."
 msgstr ""
 
 #. interface
@@ -19244,6 +19321,11 @@ msgstr ""
 #. what a command says
 #: crates/engine/src/cmd/calendar/meeting.rs
 msgid "This isn't an online meeting."
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "This isn't for the account's own calendars. Type the address of another server that keeps calendars for you."
 msgstr ""
 
 #. interface
@@ -19635,6 +19717,11 @@ msgstr ""
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs
 msgid "This series is still on its way to the account's server. Change one of its days once it is there (in a moment)."
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "This series repeats by a rule MailCraft shows only in part, so its time and repetition can't be changed from here: do that on the server."
 msgstr ""
 
 #. interface
@@ -20797,6 +20884,11 @@ msgid "When opened"
 msgstr ""
 
 #. interface
+#: crates/ui-egui/src/account_setup.rs
+msgid "When this account's sign-in lacks the permission, MailCraft asks for it. Turn off to stop being asked; File › Info › Ask again still asks."
+msgstr ""
+
+#. interface
 #: crates/ui-egui/src/graph_switch.rs
 msgid "When you switch:"
 msgstr ""
@@ -21784,6 +21876,11 @@ msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/account.rs
+msgid "a shared mailbox is kept in step with Outlook as the account it is opened through is: change that account's \"Ask to keep tasks, rules and settings in step with Outlook\" setting instead"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/account.rs
 msgid "a shared mailbox keeps as much mail offline as the account it is opened through: change that account's"
 msgstr ""
 
@@ -22302,6 +22399,11 @@ msgstr ""
 #. name
 #: crates/ui-egui/src/account_setup.rs
 msgid "iCloud"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "iCloud needs an app-specific password, not your Apple Account password."
 msgstr ""
 
 #. name
@@ -24989,7 +25091,7 @@ msgid "this series has too many cancelled days"
 msgstr ""
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/selection.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 msgid "this series has too many changed days"
 msgstr ""
 
@@ -26003,8 +26105,8 @@ msgstr[1] ""
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
-msgid "{n} calendar or address book read"
-msgid_plural "{n} calendars and address books read"
+msgid "{n} calendar read"
+msgid_plural "{n} calendars read"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -26199,6 +26301,20 @@ msgstr[1] ""
 #: crates/ui-egui/src/import_tree.rs
 msgid "{n} folder"
 msgid_plural "{n} folders"
+msgstr[0] ""
+msgstr[1] ""
+
+#. what a command says
+#: crates/engine/src/cmd/gone_folders.rs
+msgid "{n} folder is no longer on its mail server; it's kept on this computer in \"{kept}\", with the mail only this computer has: {names}"
+msgid_plural "{n} folders are no longer on their mail server; they're kept on this computer in \"{kept}\", with the mail only this computer has: {names}"
+msgstr[0] ""
+msgstr[1] ""
+
+#. what a command says
+#: crates/engine/src/cmd/gone_folders.rs
+msgid "{n} folder was removed because its mail server no longer has it: {names}"
+msgid_plural "{n} folders were removed because their mail server no longer has them: {names}"
 msgstr[0] ""
 msgstr[1] ""
 
@@ -26756,6 +26872,13 @@ msgstr[1] ""
 #: crates/ui-egui/src/forms.rs
 msgid "{n} rule deleted here is still on the server until MailCraft may change the server's rules (File › Info › Ask again)."
 msgid_plural "{n} rules deleted here are still on the server until MailCraft may change the server's rules (File › Info › Ask again)."
+msgstr[0] ""
+msgstr[1] ""
+
+#. what a command says
+#: crates/engine/src/cmd/gone_folders.rs
+msgid "{n} rule was turned off because the folder it files into is no longer on the mail server: {names}"
+msgid_plural "{n} rules were turned off because the folders they file into are no longer on the mail server: {names}"
 msgstr[0] ""
 msgstr[1] ""
 

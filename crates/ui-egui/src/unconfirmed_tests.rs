@@ -386,6 +386,7 @@ fn every_host_an_account_sends_a_secret_to_is_shown_and_fingerprinted() {
         dav: _,
         zimbra: _,
         skip_conversation_question: _,
+        skip_sync_question: _,
         color: _,
         hide_gmail_categories: _,
         alert_primary_only: _,
@@ -418,8 +419,16 @@ fn every_host_an_account_sends_a_secret_to_is_shown_and_fingerprinted() {
     let ZimbraServer { url: _, username: _, trusted: _, token: _, resume: _ } = ZimbraServer::default();
     // (`collections`: no password goes to a collection's origin unless a home is on it,
     // `DavServer::home_origins`; `other`: what a later version wrote, never read.)
-    let DavServer { calendar_homes: _, contact_homes: _, username: _, trusted: _, separate_password: _, collections: _, other: _ } =
-        DavServer::default();
+    let DavServer {
+        calendar_homes: _,
+        contact_homes: _,
+        username: _,
+        trusted: _,
+        separate_password: _,
+        collections: _,
+        documents_by_etag: _,
+        other: _,
+    } = DavServer::default();
     let GoaAccount { id: _, provider: _ } = GoaAccount { id: String::new(), provider: String::new() };
     // (An own identity provider's addresses, client, scopes and checks: shown and fingerprinted
     // in `an_own_providers_sign_in_is_shown_and_fingerprinted`. `directory`, `mechanism`,

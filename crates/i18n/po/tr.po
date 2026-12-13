@@ -592,6 +592,14 @@ msgstr "Yalnızca kişilerin meşgul olduğu zamanları gösteren bir takvimde s
 msgid "A certificate or key to sign with is chosen"
 msgstr "İmzalamak için bir sertifika veya anahtar seçildi"
 
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "A change still waiting to be sent to the previous calendar server is lost: {titles}."
+msgid_plural "Changes to {n} events still waiting to be sent to the previous calendar server are lost: {titles}."
+msgstr[0] "Önceki takvim sunucusuna gönderilmeyi bekleyen bir değişiklik kayboldu: {titles}."
+msgstr[1] "Önceki takvim sunucusuna gönderilmeyi bekleyen {n} etkinliğin değişiklikleri kayboldu: {titles}."
+
 #. what a command says
 #: crates/engine/src/sync_driver/calendar_plan.rs
 #, fuzzy
@@ -659,10 +667,16 @@ msgid "A date"
 msgstr "Bir tarih"
 
 #. what a command says
+#: crates/engine/src/cmd/remote.rs
+#, fuzzy
+msgid "A day of a series on a calendar server that was changed on its own can't be changed from here yet: change it on the server."
+msgstr "Takvim sunucusundaki bir serinin ayrıca değiştirilmiş günü henüz buradan değiştirilemez: sunucuda değiştirin."
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs
 #, fuzzy
-msgid "A day of a series on a calendar server that was changed on its own can't be deleted from here yet: delete the whole series, or that day on the server."
-msgstr "Takvim sunucusundaki bir serinin ayrı olarak değiştirilmiş günü buradan henüz silinemez: serinin tamamını veya o günü sunucuda silin."
+msgid "A day of a series on a calendar server that was changed on its own can't be deleted from here yet: delete it on the server."
+msgstr "Takvim sunucusundaki bir serinin ayrıca değiştirilmiş günü henüz buradan silinemez: sunucuda silin."
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -939,12 +953,6 @@ msgstr "Sunucuya güvenli bağlantı kurulamadı. Sunucu adresini Sunucu ayarlar
 #, fuzzy
 msgid "A series and one of its days are both named; nothing was changed."
 msgstr "Hem bir seri hem de o serinin bir günü birlikte belirtilmiş; hiçbir şey değiştirilmedi."
-
-#. what a command says
-#: crates/engine/src/cmd/remote.rs
-#, fuzzy
-msgid "A series on a calendar server with a day changed on its own can't be changed from here yet: change it on the server."
-msgstr "Takvim sunucusundaki, bir günü ayrı olarak değiştirilmiş bir seri buradan henüz değiştirilemez: sunucuda değiştirin."
 
 #. what a command says
 #: crates/engine/src/cmd/calendar/meeting.rs
@@ -2524,6 +2532,12 @@ msgstr "İleti okunduğunda bildirilmesini iste"
 msgid "Ask to be told when the message reaches the recipient's mailbox. A JMAP account does not ask yet"
 msgstr "İleti alıcının posta kutusuna ulaştığında bildirilmesini iste. JMAP hesabı henüz bunu istemiyor"
 
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+#, fuzzy
+msgid "Ask to keep tasks, rules and settings in step with Outlook"
+msgstr "Görevlerin, kuralların ve ayarların Outlook ile eşit tutulmasını sor"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PicturesSettings.kt
 #, fuzzy
@@ -3297,6 +3311,18 @@ msgstr "Takvimler ve kişiler: ayarlanmadı"
 #, fuzzy
 msgid "Calendars and contacts: {server}"
 msgstr "Takvimler ve kişiler: {server}"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Calendars from Google can't be read this way. Type the address of another server that keeps calendars for you."
+msgstr "Google takvimleri bu yolla okunamaz. Takvimlerinizin bulunduğu başka bir sunucunun adresini yazın."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Calendars from another server: not set up"
+msgstr "Başka bir sunucudaki takvimler: ayarlanmadı"
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -7043,8 +7069,8 @@ msgstr "Sonraki yazım hatasını bul"
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
-msgid "Find signs in to one server at a time: leave one of the two addresses empty, or save and give each server its password in File › Info."
-msgstr "Bul her seferinde tek bir sunucuda oturum açar: iki adresten birini boş bırakın ya da kaydedip her sunucunun parolasını Dosya › Bilgi'de verin."
+msgid "Find signs in to one server at a time: leave one of the two addresses empty."
+msgstr "Bul her seferinde tek bir sunucuda oturum açar: iki adresten birini boş bırakın."
 
 #. interface
 #: crates/ui-egui/src/account_setup/oauth_settings.rs
@@ -9721,6 +9747,12 @@ msgstr "{address} adresini koru"
 #, fuzzy
 msgid "Keeping a copy of what was sent"
 msgstr "Gönderilenlerin bir kopyası saklanıyor"
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+#, fuzzy
+msgid "Keeping in step"
+msgstr "Eşit tutma"
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -12539,6 +12571,18 @@ msgid "No calendar or contacts server was found for this address. Type the serve
 msgstr "Bu adres için takvim veya kişi sunucusu bulunamadı. Sunucunun adresini yazın."
 
 #. interface
+#: crates/ui-egui/src/dav_job.rs
+#, fuzzy
+msgid "No calendars were found at the address kept for {account}. File › Info says what to do."
+msgstr "{account} için kayıtlı adreste takvim bulunamadı. Ne yapılacağı Dosya › Bilgi içinde yazıyor."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "No calendars were found at this address: it may not be the calendars' folder. Find, in Change…, looks for the right one. If that finds nothing, clear the address and try Find again."
+msgstr "Bu adreste takvim bulunamadı: takvimlerin klasörü olmayabilir. Değiştir… içindeki Bul doğru adresi arar. Hiçbir şey bulunamazsa adresi temizleyip Bul'u yeniden deneyin."
+
+#. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "No categories yet"
@@ -12935,6 +12979,12 @@ msgid "No window shows a message file"
 msgstr "İleti dosyası gösteren pencere yok"
 
 #. interface
+#: crates/ui-egui/src/server_sync.rs
+#, fuzzy
+msgid "No, Don't Ask Again"
+msgstr "Hayır, bir daha sorma"
+
+#. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
 #, fuzzy
 msgid "Nobody has proposed another time."
@@ -13041,6 +13091,12 @@ msgstr "Normal Önem"
 #, fuzzy
 msgid "Not Junk"
 msgstr "Gereksiz Değil"
+
+#. interface
+#: crates/ui-egui/src/server_sync.rs
+#, fuzzy
+msgid "Not Now"
+msgstr "Şimdi değil"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks/status.rs
@@ -15126,6 +15182,12 @@ msgstr "Dosyaları yalnızca gönderene güvendiğinizde önizleyin."
 msgid "Preview lines in the message list"
 msgstr "İleti listesindeki önizleme satırları"
 
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Preview: calendars are read-only for now, and contacts aren't read yet."
+msgstr "Önizleme sürümü: takvimler şimdilik salt okunur, kişiler ise henüz okunmuyor."
+
 #. android, interface
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
 #, fuzzy
@@ -17007,8 +17069,14 @@ msgstr "Geçiş öncesinde posta kutunuzun bir kopyası kaydediliyor…"
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
-msgid "Saving sends nothing itself. MailCraft then reads the servers on its own."
-msgstr "Kaydetmek kendi başına hiçbir şey göndermez. MailCraft ardından sunucuları kendisi okur."
+msgid "Saving sends nothing itself. MailCraft then reads the calendars on its own."
+msgstr "Kaydetmek kendi başına hiçbir şey göndermez. MailCraft ardından takvimleri kendisi okur."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Saving sends nothing. Contacts aren't read yet: the address is kept for when they are."
+msgstr "Kaydetmek hiçbir şey göndermez. Kişiler henüz okunmuyor: adres, okunacakları zaman için saklanır."
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -20393,6 +20461,12 @@ msgstr "\"{name}\" takvimi bir takvim sunucusunda: bu sürüm bu değişikliği 
 #. what a command says
 #: crates/engine/src/cmd/remote.rs
 #, fuzzy
+msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
+msgstr "\"{name}\" takvimi bir takvim sunucusunda: bu sürüm onu okur ancak henüz değişiklik gönderemez."
+
+#. what a command says
+#: crates/engine/src/cmd/remote.rs
+#, fuzzy
 msgid "The calendar \"{name}\" on the calendar server can only be read: the server doesn't let this account change it."
 msgstr "Takvim sunucusundaki \"{name}\" takvimi yalnızca okunabilir: sunucu bu hesabın onu değiştirmesine izin vermiyor."
 
@@ -20536,17 +20610,19 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/dav_job.rs
+#, fuzzy
 msgid "The calendar server didn't take \"{title}\": it is kept in a calendar on this computer."
 msgid_plural "The calendar server didn't take {n} new events: they are kept in a calendar on this computer."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Takvim sunucusu \"{title}\" etkinliğini kabul etmedi: bu bilgisayardaki bir takvimde tutuluyor."
+msgstr[1] "Takvim sunucusu {n} yeni etkinliği kabul etmedi: bu bilgisayardaki bir takvimde tutuluyorlar."
 
 #. interface
 #: crates/ui-egui/src/dav_job.rs
+#, fuzzy
 msgid "The calendar server kept \"{title}\": it was changed there, or can't be changed or deleted from here. It is shown again."
 msgid_plural "The calendar server kept {n} events: they were changed there, or can't be changed or deleted from here. They are shown again."
-msgstr[0] ""
-msgstr[1] ""
+msgstr[0] "Takvim sunucusu \"{title}\" etkinliğini olduğu gibi bıraktı: orada değiştirilmiş veya buradan değiştirilemiyor ya da silinemiyor. Yeniden gösteriliyor."
+msgstr[1] "Takvim sunucusu {n} etkinliği olduğu gibi bıraktı: orada değiştirilmişler veya buradan değiştirilemiyor ya da silinemiyorlar. Yeniden gösteriliyorlar."
 
 #. interface
 #: crates/ui-egui/src/dav_password_ask.rs
@@ -20741,8 +20817,8 @@ msgstr "Kişinin formu kapatılmış: anahtarı eklemek için formu yeniden aç�
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
-msgid "The contacts are on another server: File › Info asks for its password."
-msgstr "Kişiler başka bir sunucuda: Dosya › Bilgi onun parolasını sorar."
+msgid "The contacts are on another server. Its password isn't needed yet."
+msgstr "Kişiler başka bir sunucuda. Onun parolası henüz gerekmiyor."
 
 #. interface, what a command says
 #: crates/engine/src/sync_driver/calendar_plan.rs crates/ui-egui/src/lib.rs
@@ -21761,6 +21837,12 @@ msgstr "Gönderen adı {shown} olarak görünüyor ancak ileti {real} adresinden
 #, fuzzy
 msgid "The series needs a day to end by"
 msgstr "Seri için bir bitiş günü gerekli"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+#, fuzzy
+msgid "The series would start on a day it doesn't repeat on: choose another day, or change its repetition too."
+msgstr "Seri, yinelenmediği bir günde başlardı: başka bir gün seçin veya yinelemesini de değiştirin."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
@@ -22799,8 +22881,20 @@ msgstr "Bu hesabın oturum açma bilgileri bu sunuculara asla gönderilmez: kend
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs
 #, fuzzy
-msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be changed from here: change it on the server."
-msgstr "Bu randevunun takvim sunucusundaki belgesi bu bilgisayarda tutulmuyor, bu yüzden buradan değiştirilemez: sunucuda değiştirin."
+msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be changed from here now. It is read again: try again in a few minutes, or change it on the server."
+msgstr "Bu randevunun takvim sunucusundaki belgesi bu bilgisayarda saklanmıyor, bu yüzden şu anda buradan değiştirilemez. Yeniden okunuyor: birkaç dakika sonra yeniden deneyin veya randevuyu sunucuda değiştirin."
+
+#. what a command says
+#: crates/engine/src/cmd/calendar.rs
+#, fuzzy
+msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be deleted from here now. It is read again: try again in a few minutes, or delete it on the server."
+msgstr "Bu randevunun takvim sunucusundaki belgesi bu bilgisayarda saklanmıyor, bu yüzden şu anda buradan silinemez. Yeniden okunuyor: birkaç dakika sonra yeniden deneyin veya randevuyu sunucuda silin."
+
+#. what a command says
+#: crates/engine/src/cmd/remote.rs
+#, fuzzy
+msgid "This appointment's document on the calendar server holds more than MailCraft shows of it (more days, people, or more than one appointment), so it can't be changed or deleted from here: do that on the server."
+msgstr "Bu randevunun takvim sunucusundaki belgesi, MailCraft'ın gösterdiğinden fazlasını içeriyor (başka günler, kişiler veya birden fazla randevu), bu yüzden buradan değiştirilemez veya silinemez: bunu sunucuda yapın."
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs
@@ -23205,6 +23299,12 @@ msgstr "Bu başkasının toplantısı değil: bir iletiyle iptal edilemez."
 #, fuzzy
 msgid "This isn't an online meeting."
 msgstr "Bu çevrimiçi bir toplantı değil."
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This isn't for the account's own calendars. Type the address of another server that keeps calendars for you."
+msgstr "Bu, hesabın kendi takvimleri için değildir. Takvimlerinizin bulunduğu başka bir sunucunun adresini yazın."
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -23673,6 +23773,12 @@ msgstr "Bu kural sunucuda tutulamıyor: {why}. MailCraft açıkken bu bilgisayar
 #, fuzzy
 msgid "This series is still on its way to the account's server. Change one of its days once it is there (in a moment)."
 msgstr "Bu seri hâlâ hesabın sunucusuna iletiliyor. Sunucuya ulaştığında (birazdan) günlerinden birini değiştirin."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+#, fuzzy
+msgid "This series repeats by a rule MailCraft shows only in part, so its time and repetition can't be changed from here: do that on the server."
+msgstr "Bu seri, MailCraft'ın yalnızca bir bölümünü gösterdiği bir kurala göre yineleniyor; bu yüzden saati ve yinelemesi buradan değiştirilemez: bunu sunucuda yapın."
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -25084,6 +25190,12 @@ msgid "When opened"
 msgstr "Açıldığında"
 
 #. interface
+#: crates/ui-egui/src/account_setup.rs
+#, fuzzy
+msgid "When this account's sign-in lacks the permission, MailCraft asks for it. Turn off to stop being asked; File › Info › Ask again still asks."
+msgstr "Bu hesabın oturum açma bilgisi izne sahip değilse MailCraft bunu ister. Sorulmaması için kapatın; Dosya › Bilgi › Yeniden sor yine de sorar."
+
+#. interface
 #: crates/ui-egui/src/graph_switch.rs
 #, fuzzy
 msgid "When you switch:"
@@ -26274,6 +26386,12 @@ msgstr "paylaşılan bir posta kutusunda Ertelenenler klasörü yoktur"
 #. what a command says
 #: crates/engine/src/cmd/account.rs
 #, fuzzy
+msgid "a shared mailbox is kept in step with Outlook as the account it is opened through is: change that account's \"Ask to keep tasks, rules and settings in step with Outlook\" setting instead"
+msgstr "paylaşılan bir posta kutusu, açıldığı hesap gibi Outlook ile eşit tutulur: bunun yerine o hesabın “Görevlerin, kuralların ve ayarların Outlook ile eşit tutulmasını sor” ayarını değiştirin"
+
+#. what a command says
+#: crates/engine/src/cmd/account.rs
+#, fuzzy
 msgid "a shared mailbox keeps as much mail offline as the account it is opened through: change that account's"
 msgstr "paylaşılan bir posta kutusu, kendisini açan hesap kadar postayı çevrimdışı tutar: o hesabınkini değiştirin"
 
@@ -26892,6 +27010,12 @@ msgstr "saat"
 #, fuzzy
 msgid "iCloud"
 msgstr "iCloud"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "iCloud needs an app-specific password, not your Apple Account password."
+msgstr "iCloud, Apple Hesabınızın parolasını değil, uygulamaya özel bir parola ister."
 
 #. name
 #: crates/ui-egui/src/account_setup.rs
@@ -30114,7 +30238,7 @@ msgid "this series has too many cancelled days"
 msgstr "bu seride çok fazla iptal edilen gün var"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/selection.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 #, fuzzy
 msgid "this series has too many changed days"
 msgstr "bu seride çok fazla değiştirilen gün var"
@@ -31322,10 +31446,10 @@ msgstr[1] "{n} takvim öğesi seçili"
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
-msgid "{n} calendar or address book read"
-msgid_plural "{n} calendars and address books read"
-msgstr[0] "{n} takvim veya adres defteri okundu"
-msgstr[1] "{n} takvim ve adres defteri okundu"
+msgid "{n} calendar read"
+msgid_plural "{n} calendars read"
+msgstr[0] "{n} takvim okundu"
+msgstr[1] "{n} takvim okundu"
 
 #. what a command says
 #: crates/engine/src/undo.rs
@@ -31548,6 +31672,22 @@ msgid "{n} folder"
 msgid_plural "{n} folders"
 msgstr[0] "{n} klasör"
 msgstr[1] "{n} klasör"
+
+#. what a command says
+#: crates/engine/src/cmd/gone_folders.rs
+#, fuzzy
+msgid "{n} folder is no longer on its mail server; it's kept on this computer in \"{kept}\", with the mail only this computer has: {names}"
+msgid_plural "{n} folders are no longer on their mail server; they're kept on this computer in \"{kept}\", with the mail only this computer has: {names}"
+msgstr[0] "{n} klasör artık posta sunucusunda değil; yalnızca bu bilgisayarda olan postalarla birlikte bu bilgisayarda \"{kept}\" içinde tutuluyor: {names}"
+msgstr[1] "{n} klasör artık posta sunucusunda değil; yalnızca bu bilgisayarda olan postalarla birlikte bu bilgisayarda \"{kept}\" içinde tutuluyor: {names}"
+
+#. what a command says
+#: crates/engine/src/cmd/gone_folders.rs
+#, fuzzy
+msgid "{n} folder was removed because its mail server no longer has it: {names}"
+msgid_plural "{n} folders were removed because their mail server no longer has them: {names}"
+msgstr[0] "Posta sunucusunda artık olmadığı için {n} klasör kaldırıldı: {names}"
+msgstr[1] "Posta sunucusunda artık olmadıkları için {n} klasör kaldırıldı: {names}"
 
 #. interface
 #: crates/ui-egui/src/chrome.rs
@@ -32186,6 +32326,14 @@ msgid_plural "{n} rules deleted here are still on the server until MailCraft may
 msgstr[0] "Burada silinen {n} kural, MailCraft'ın sunucu kurallarını değiştirmesine izin verilene kadar sunucuda kalmaya devam eder (Dosya › Bilgi › Yeniden sor)."
 msgstr[1] "Burada silinen {n} kural, MailCraft'ın sunucu kurallarını değiştirmesine izin verilene kadar sunucuda kalmaya devam eder (Dosya › Bilgi › Yeniden sor)."
 
+#. what a command says
+#: crates/engine/src/cmd/gone_folders.rs
+#, fuzzy
+msgid "{n} rule was turned off because the folder it files into is no longer on the mail server: {names}"
+msgid_plural "{n} rules were turned off because the folders they file into are no longer on the mail server: {names}"
+msgstr[0] "Taşıdığı klasör artık posta sunucusunda olmadığı için {n} kural kapatıldı: {names}"
+msgstr[1] "Taşıdıkları klasörler artık posta sunucusunda olmadığı için {n} kural kapatıldı: {names}"
+
 #. interface
 #: crates/ui-egui/src/sync_panel.rs
 #, fuzzy
@@ -32705,10 +32853,31 @@ msgstr "−Satır"
 #~ msgstr "Takvim sunucusundaki bir serinin tek bir günü henüz buradan silinemez: tüm seriyi silin veya o günü sunucuda silin."
 
 #, fuzzy
-#~ msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
-#~ msgstr "\"{name}\" takvimi bir takvim sunucusunda: bu sürüm onu okur ancak henüz değişiklik gönderemez."
+#~ msgid "Find signs in to one server at a time: leave one of the two addresses empty, or save and give each server its password in File › Info."
+#~ msgstr "Bul her seferinde tek bir sunucuda oturum açar: iki adresten birini boş bırakın ya da kaydedip her sunucunun parolasını Dosya › Bilgi'de verin."
 
 #, fuzzy
+#~ msgid "Saving sends nothing itself. MailCraft then reads the servers on its own."
+#~ msgstr "Kaydetmek kendi başına hiçbir şey göndermez. MailCraft ardından sunucuları kendisi okur."
+
+#, fuzzy
+#~ msgid "The contacts are on another server: File › Info asks for its password."
+#~ msgstr "Kişiler başka bir sunucuda: Dosya › Bilgi onun parolasını sorar."
+
+#, fuzzy
+#~ msgid "{n} calendar or address book read"
+#~ msgid_plural "{n} calendars and address books read"
+#~ msgstr[0] "{n} takvim veya adres defteri okundu"
+#~ msgstr[1] "{n} takvim ve adres defteri okundu"
+
+#, fuzzy
+#~ msgid "a shared mailbox is kept in step as the account it is opened through is: change that account's"
+#~ msgstr "paylaşılan bir posta kutusu, açıldığı hesap gibi eşit tutulur: o hesabın ayarını değiştirin"
+
+#, fuzzy
+#~ msgid "Outlook"
+#~ msgstr "Outlook"
+
 #~ msgid "Sent as written, without anything that runs or tracks. Pictures come from their web address, and recipients' programs decide whether to load them. A message you write shows a simpler copy of this signature; if you edit it there, that copy is sent instead."
 #~ msgstr "Yazıldığı gibi, çalışan veya izleme yapan hiçbir öğe olmadan gönderilir. Resimler web adreslerinden alınır ve bunların yüklenip yüklenmeyeceğine alıcıların programları karar verir. Yazdığınız bir iletide bu imzanın daha sade bir kopyası görünür; imzayı orada düzenlerseniz bunun yerine o kopya gönderilir."
 
@@ -32832,4 +33001,16 @@ msgstr "−Satır"
 #, fuzzy
 #~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
 #~ msgstr "Bazı iletiler pencerenin dışına sürüklenemedi: tamamen indirilmemiş olanlar ve ilk 20’den sonrakiler. Bunları İletiyi Farklı Kaydet ile kaydedin."
+
+#, fuzzy
+#~ msgid "A day of a series on a calendar server that was changed on its own can't be deleted from here yet: delete the whole series, or that day on the server."
+#~ msgstr "Takvim sunucusundaki bir serinin ayrı olarak değiştirilmiş günü buradan henüz silinemez: serinin tamamını veya o günü sunucuda silin."
+
+#, fuzzy
+#~ msgid "A series on a calendar server with a day changed on its own can't be changed from here yet: change it on the server."
+#~ msgstr "Takvim sunucusundaki, bir günü ayrı olarak değiştirilmiş bir seri buradan henüz değiştirilemez: sunucuda değiştirin."
+
+#, fuzzy
+#~ msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be changed from here: change it on the server."
+#~ msgstr "Bu randevunun takvim sunucusundaki belgesi bu bilgisayarda tutulmuyor, bu yüzden buradan değiştirilemez: sunucuda değiştirin."
 

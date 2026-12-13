@@ -108,6 +108,10 @@ pub struct DavServer {
     /// What is known of each collection, at most [`DavServer::MAX_COLLECTIONS`]. Not a setting.
     #[serde(skip_serializing_if = "Vec::is_empty", deserialize_with = "crate::sync::lenient_list")]
     pub collections: Vec<DavCollectionState>,
+    /// The documents kept beside the mailbox say which ETag each came with (those an earlier version
+    /// kept don't). Not a setting.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub documents_by_etag: bool,
     /// What a later version wrote here that this one doesn't know, kept as it was so that saving
     /// here doesn't lose it.
     #[serde(flatten, skip_serializing_if = "serde_json::Map::is_empty")]
@@ -216,6 +220,13 @@ impl DavServer {
             }
         }
         origins
+    }
+
+    /// The origins of the calendar homes alone, each once: the only ones signed in to, as contacts
+    /// aren't read yet. A contacts server's own password is neither asked for nor looked up.
+    pub fn calendar_origins(&self) -> Vec<String> {
+        let calendars: Vec<String> = self.calendar_homes.iter().filter_map(|home| origin_of(home)).collect();
+        self.home_origins().into_iter().filter(|origin| calendars.contains(origin)).collect()
     }
 
     /// Whether the account's own (mail) password may be sent to `origin` ([`origin_of`] form), as

@@ -54,7 +54,8 @@
 //! (nothing is fetched), so that the pictures bar offers what it does in the app.
 //! `{"host": {"tasksWork": true}}` has every Microsoft account's To Do work, so that the window
 //! asks whether the tasks that exist only here are to be sent to it (#248).
-//! `{"host": {"autoReplies": "on"}}` gives every Microsoft account automatic replies that go out
+//! `{"host": {"syncQuestion": "question"}}` puts the question of keeping a Microsoft account in step with
+//! Outlook (#1129) over the window (`"settings"`: its Account Settings). `{"host": {"autoReplies": "on"}}` gives every Microsoft account automatic replies that go out
 //! now, as a server has them; `"readOnly"`, the same read with a sign-in that may not change them.
 //! `{"host": {"categories": "allowed"}}` gives every Microsoft account the list of categories its
 //! server has (four made-up ones, the first time) and lets it be changed there (#661);
@@ -741,8 +742,8 @@ fn main() {
     session.index_words = true;
     // Zimbra accounts, being tested, when a line of the script says so (`{"zimbra": true}`).
     session.zimbra = lines.iter().any(|l| l.get("zimbra").and_then(serde_json::Value::as_bool) == Some(true));
-    // (Calendar and contacts servers, as the app has them: `MAILCRAFT_DAV=1`, #209.)
-    session.dav_enabled = std::env::var("MAILCRAFT_DAV").is_ok_and(|v| v == "1");
+    // (Calendar servers, as the app has them, #209.)
+    session.switch_dav(std::env::var("MAILCRAFT_DAV").ok().as_deref());
     // A stand-in for the host's part in signing in, when a line of the script speaks to one.
     let host: Arc<Mutex<Host>> = Default::default();
     let stood_in = lines.iter().any(|l| l.get("host").is_some());
@@ -946,6 +947,10 @@ fn main() {
             // Every Microsoft account's To Do works (the question about the local tasks follows).
             if said.get("tasksWork").is_some() {
                 harness.state_mut().stand_in_tasks_work();
+            }
+            // The one question of keeping a Microsoft account in step with Outlook, put now.
+            if let Some(what) = said.get("syncQuestion").and_then(|v| v.as_str()) {
+                harness.state_mut().stand_in_sync_question(what == "settings");
             }
             // Every Microsoft account's automatic replies as a server has them: on (`"on"`), or
             // on and only readable with the sign-in it has (`"readOnly"`).

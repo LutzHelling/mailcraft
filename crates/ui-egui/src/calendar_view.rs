@@ -823,13 +823,14 @@ fn pane_of(panes: &[PaneView], calendar: Id) -> usize {
 }
 
 /// Whether a calendar is one the account may read and not change. (A calendar server's calendar
-/// that takes new events is written to from here, although it is kept as read: #209 D6.)
+/// that takes new events is written to from here while changes go up, although it is kept as read: #209 D6.)
 pub(crate) fn read_only(app: &MailApp, calendar: Id) -> bool {
     use mailcraft_engine::cmd::remote::{dav_addable, keeper};
     let mailbox = &app.session.mailbox;
-    mailbox
-        .calendar(calendar)
-        .is_some_and(|c| c.is_subscribed() || (!c.can_edit() && keeper(mailbox, &c.origin).is_some() && !dav_addable(mailbox, calendar)))
+    mailbox.calendar(calendar).is_some_and(|c| {
+        c.is_subscribed()
+            || (!c.can_edit() && keeper(mailbox, &c.origin).is_some() && !(app.session.dav_writes_on() && dav_addable(mailbox, calendar)))
+    })
 }
 
 /// Working in a block makes its calendar the one being worked in (where the ribbon's New
@@ -2606,7 +2607,9 @@ fn event_input(app: &mut MailApp, resp: Response, item: &Item, items: &[Item], t
         calendars.filter(fits).map(|c| (c.id, calendar_label(&app.session, c))).collect()
     };
     let importance = item.ev.importance;
-    let proposable = !own && item.ev.origin.guest && item.ev.response_options.allow_proposals;
+    // (`may_alter` last: for an appointment it may read a file, and this is drawn at every frame.)
+    let takes = !own && item.ev.origin.guest && item.ev.response_options.allow_proposals;
+    let proposable = takes && mailcraft_engine::cmd::calendar::may_alter(&app.session, &item.ev).is_ok();
     // The link to join an online meeting by, when its server gave one that is one.
     let join = item.ev.join_link().and_then(mailcraft_model::OnlineMeeting::clean_link);
     let online = item.ev.online.as_ref().map(|online| online.provider.label());

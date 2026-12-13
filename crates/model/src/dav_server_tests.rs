@@ -19,6 +19,7 @@ fn server() -> DavServer {
             ctag: "CTAG-1".into(),
             ..Default::default()
         }],
+        documents_by_etag: true,
         other: Default::default(),
     }
 }

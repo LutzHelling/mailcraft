@@ -588,6 +588,13 @@ msgstr "只显示他人忙闲状态的日历中没有可以删除的内容。"
 msgid "A certificate or key to sign with is chosen"
 msgstr "已选择用于签名的证书或密钥"
 
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "A change still waiting to be sent to the previous calendar server is lost: {titles}."
+msgid_plural "Changes to {n} events still waiting to be sent to the previous calendar server are lost: {titles}."
+msgstr[0] "仍在等待发送到以前的日历服务器的 {n} 个日程的更改已丢失：{titles}。"
+
 #. what a command says
 #: crates/engine/src/sync_driver/calendar_plan.rs
 #, fuzzy
@@ -655,10 +662,16 @@ msgid "A date"
 msgstr "某个日期"
 
 #. what a command says
+#: crates/engine/src/cmd/remote.rs
+#, fuzzy
+msgid "A day of a series on a calendar server that was changed on its own can't be changed from here yet: change it on the server."
+msgstr "日历服务器上某系列中单独更改过的一天暂时无法从这里更改：请在服务器上更改。"
+
+#. what a command says
 #: crates/engine/src/cmd/calendar.rs
 #, fuzzy
-msgid "A day of a series on a calendar server that was changed on its own can't be deleted from here yet: delete the whole series, or that day on the server."
-msgstr "日历服务器上单独更改过的系列中的某一天暂时无法从此处删除：请删除整个系列，或在服务器上删除那一天。"
+msgid "A day of a series on a calendar server that was changed on its own can't be deleted from here yet: delete it on the server."
+msgstr "日历服务器上某系列中单独更改过的一天暂时无法从这里删除：请在服务器上删除。"
 
 #. interface
 #: crates/ui-egui/src/forms.rs
@@ -935,12 +948,6 @@ msgstr "无法建立与服务器的安全连接。在服务器设置中键入服
 #, fuzzy
 msgid "A series and one of its days are both named; nothing was changed."
 msgstr "同时指定了一个系列及其中的某一天；未做任何更改。"
-
-#. what a command says
-#: crates/engine/src/cmd/remote.rs
-#, fuzzy
-msgid "A series on a calendar server with a day changed on its own can't be changed from here yet: change it on the server."
-msgstr "日历服务器上含有单独更改过的某一天的系列暂时无法从此处更改：请在服务器上更改。"
 
 #. what a command says
 #: crates/engine/src/cmd/calendar/meeting.rs
@@ -2515,6 +2522,12 @@ msgstr "请求在邮件被阅读时通知我"
 msgid "Ask to be told when the message reaches the recipient's mailbox. A JMAP account does not ask yet"
 msgstr "请求在邮件到达收件人邮箱时通知我。JMAP 帐户尚不能请求"
 
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+#, fuzzy
+msgid "Ask to keep tasks, rules and settings in step with Outlook"
+msgstr "询问是否让任务、规则和设置与 Outlook 保持同步"
+
 #. android
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/PicturesSettings.kt
 #, fuzzy
@@ -3287,6 +3300,18 @@ msgstr "日历和联系人：未设置"
 #, fuzzy
 msgid "Calendars and contacts: {server}"
 msgstr "日历和联系人：{server}"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Calendars from Google can't be read this way. Type the address of another server that keeps calendars for you."
+msgstr "无法以这种方式读取 Google 日历。请输入另一台保存您日历的服务器的地址。"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Calendars from another server: not set up"
+msgstr "其他服务器上的日历：未设置"
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
@@ -7023,8 +7048,8 @@ msgstr "查找下一个拼写错误"
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
-msgid "Find signs in to one server at a time: leave one of the two addresses empty, or save and give each server its password in File › Info."
-msgstr "查找一次只登录一台服务器：请将两个地址之一留空，或先保存，再在“文件 › 信息”中为每台服务器输入其密码。"
+msgid "Find signs in to one server at a time: leave one of the two addresses empty."
+msgstr "查找一次只登录一台服务器：请将两个地址之一留空。"
 
 #. interface
 #: crates/ui-egui/src/account_setup/oauth_settings.rs
@@ -9693,6 +9718,12 @@ msgstr "保留 {address}"
 #, fuzzy
 msgid "Keeping a copy of what was sent"
 msgstr "保留发送内容的副本"
+
+#. interface
+#: crates/ui-egui/src/account_setup.rs
+#, fuzzy
+msgid "Keeping in step"
+msgstr "保持同步"
 
 #. interface
 #: crates/ui-egui/src/security.rs
@@ -12506,6 +12537,18 @@ msgid "No calendar or contacts server was found for this address. Type the serve
 msgstr "未找到此地址的日历或联系人服务器。请输入服务器地址。"
 
 #. interface
+#: crates/ui-egui/src/dav_job.rs
+#, fuzzy
+msgid "No calendars were found at the address kept for {account}. File › Info says what to do."
+msgstr "在为 {account} 保存的地址未找到日历。请在“文件 › 信息”中查看处理方法。"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "No calendars were found at this address: it may not be the calendars' folder. Find, in Change…, looks for the right one. If that finds nothing, clear the address and try Find again."
+msgstr "在此地址未找到日历：它可能不是日历所在的文件夹。“更改…”中的“查找”可搜索正确的地址。如果找不到，请清除地址后再次尝试“查找”。"
+
+#. interface
 #: crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "No categories yet"
@@ -12902,6 +12945,12 @@ msgid "No window shows a message file"
 msgstr "没有窗口显示邮件文件"
 
 #. interface
+#: crates/ui-egui/src/server_sync.rs
+#, fuzzy
+msgid "No, Don't Ask Again"
+msgstr "否，不再询问"
+
+#. interface
 #: crates/ui-egui/src/meeting_dialogs.rs
 #, fuzzy
 msgid "Nobody has proposed another time."
@@ -13008,6 +13057,12 @@ msgstr "普通重要性"
 #, fuzzy
 msgid "Not Junk"
 msgstr "不是垃圾邮件"
+
+#. interface
+#: crates/ui-egui/src/server_sync.rs
+#, fuzzy
+msgid "Not Now"
+msgstr "暂不"
 
 #. what a command says
 #: crates/engine/src/cmd/tasks/status.rs
@@ -15090,6 +15145,12 @@ msgstr "仅预览来自可信发件人的文件。"
 msgid "Preview lines in the message list"
 msgstr "邮件列表中的预览行数"
 
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Preview: calendars are read-only for now, and contacts aren't read yet."
+msgstr "预览版：日历目前为只读，联系人尚不读取。"
+
 #. android, interface
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
 #, fuzzy
@@ -16966,8 +17027,14 @@ msgstr "正在切换前保存邮箱副本…"
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
-msgid "Saving sends nothing itself. MailCraft then reads the servers on its own."
-msgstr "保存本身不会发送任何内容。之后 MailCraft 会自行读取服务器。"
+msgid "Saving sends nothing itself. MailCraft then reads the calendars on its own."
+msgstr "保存本身不会发送任何内容。之后 MailCraft 会自行读取日历。"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Saving sends nothing. Contacts aren't read yet: the address is kept for when they are."
+msgstr "保存不会发送任何内容。目前尚不读取联系人：该地址会保留，供日后读取时使用。"
 
 #. interface
 #: crates/ui-egui/src/lib.rs
@@ -20346,6 +20413,12 @@ msgstr "日历“{name}”位于日历服务器上：此版本暂时无法向其
 #. what a command says
 #: crates/engine/src/cmd/remote.rs
 #, fuzzy
+msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
+msgstr "日历\"{name}\"位于日历服务器上：此版本可以读取它，但还不能向其发送更改。"
+
+#. what a command says
+#: crates/engine/src/cmd/remote.rs
+#, fuzzy
 msgid "The calendar \"{name}\" on the calendar server can only be read: the server doesn't let this account change it."
 msgstr "日历服务器上的日历“{name}”为只读：服务器不允许此帐户更改它。"
 
@@ -20489,15 +20562,17 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/dav_job.rs
+#, fuzzy
 msgid "The calendar server didn't take \"{title}\": it is kept in a calendar on this computer."
 msgid_plural "The calendar server didn't take {n} new events: they are kept in a calendar on this computer."
-msgstr[0] ""
+msgstr[0] "日历服务器未接受“{title}”：它保留在此计算机上的日历中。"
 
 #. interface
 #: crates/ui-egui/src/dav_job.rs
+#, fuzzy
 msgid "The calendar server kept \"{title}\": it was changed there, or can't be changed or deleted from here. It is shown again."
 msgid_plural "The calendar server kept {n} events: they were changed there, or can't be changed or deleted from here. They are shown again."
-msgstr[0] ""
+msgstr[0] "日历服务器保留了“{title}”：它已在服务器上被更改，或无法从这里更改或删除。它会重新显示。"
 
 #. interface
 #: crates/ui-egui/src/dav_password_ask.rs
@@ -20690,8 +20765,8 @@ msgstr "联系人的表单已关闭：再次打开以添加密钥"
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
-msgid "The contacts are on another server: File › Info asks for its password."
-msgstr "联系人在另一台服务器上：“文件 › 信息”会要求输入其密码。"
+msgid "The contacts are on another server. Its password isn't needed yet."
+msgstr "联系人在另一台服务器上。目前还不需要它的密码。"
 
 #. interface, what a command says
 #: crates/engine/src/sync_driver/calendar_plan.rs crates/ui-egui/src/lib.rs
@@ -21708,6 +21783,12 @@ msgstr "发件人名称显示为 {shown}，但邮件来自 {real}。"
 #, fuzzy
 msgid "The series needs a day to end by"
 msgstr "系列需要一个结束日期"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+#, fuzzy
+msgid "The series would start on a day it doesn't repeat on: choose another day, or change its repetition too."
+msgstr "该系列将从其不重复的一天开始：请选择其他日期，或同时更改其重复方式。"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
@@ -22739,8 +22820,20 @@ msgstr "此账户的登录凭据绝不会发送到这些服务器：它们需要
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs
 #, fuzzy
-msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be changed from here: change it on the server."
-msgstr "此约会来自日历服务器的文档未保存在这台计算机上，因此无法在此处更改：请在服务器上更改。"
+msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be changed from here now. It is read again: try again in a few minutes, or change it on the server."
+msgstr "此约会来自日历服务器的文档未保存在这台电脑上，因此现在无法从这里更改。正在重新读取：请几分钟后重试，或在服务器上更改。"
+
+#. what a command says
+#: crates/engine/src/cmd/calendar.rs
+#, fuzzy
+msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be deleted from here now. It is read again: try again in a few minutes, or delete it on the server."
+msgstr "此约会来自日历服务器的文档未保存在这台电脑上，因此现在无法从这里删除。正在重新读取：请几分钟后重试，或在服务器上删除。"
+
+#. what a command says
+#: crates/engine/src/cmd/remote.rs
+#, fuzzy
+msgid "This appointment's document on the calendar server holds more than MailCraft shows of it (more days, people, or more than one appointment), so it can't be changed or deleted from here: do that on the server."
+msgstr "日历服务器上此约会的文档包含的内容多于 MailCraft 所显示的内容（其他日期、人员或多个约会），因此无法在此处更改或删除：请在服务器上操作。"
 
 #. interface
 #: crates/ui-egui/src/attachment_preview.rs
@@ -23138,6 +23231,12 @@ msgstr "这不是由他人组织的会议，无法通过邮件将其取消。"
 #, fuzzy
 msgid "This isn't an online meeting."
 msgstr "这不是在线会议。"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "This isn't for the account's own calendars. Type the address of another server that keeps calendars for you."
+msgstr "此处不用于该帐户自己的日历。请输入另一台保存您日历的服务器的地址。"
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -23603,6 +23702,12 @@ msgstr "此规则无法保存在服务器上：{why}。它只会在 MailCraft �
 #, fuzzy
 msgid "This series is still on its way to the account's server. Change one of its days once it is there (in a moment)."
 msgstr "此系列尚在发送到该账户服务器的途中。请稍候，待它到达后再更改其中某一天。"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+#, fuzzy
+msgid "This series repeats by a rule MailCraft shows only in part, so its time and repetition can't be changed from here: do that on the server."
+msgstr "该系列的重复规则在 MailCraft 中只能部分显示，因此无法从这里更改其时间和重复方式：请在服务器上更改。"
 
 #. interface
 #: crates/ui-egui/src/shared_mailboxes.rs
@@ -25012,6 +25117,12 @@ msgid "When opened"
 msgstr "打开时"
 
 #. interface
+#: crates/ui-egui/src/account_setup.rs
+#, fuzzy
+msgid "When this account's sign-in lacks the permission, MailCraft asks for it. Turn off to stop being asked; File › Info › Ask again still asks."
+msgstr "当此账户的登录没有该权限时，MailCraft 会请求授权。关闭后不再询问；文件 › 信息 › 再次询问 仍会询问。"
+
+#. interface
 #: crates/ui-egui/src/graph_switch.rs
 #, fuzzy
 msgid "When you switch:"
@@ -26202,6 +26313,12 @@ msgstr "共享邮箱没有“已暂缓”文件夹"
 #. what a command says
 #: crates/engine/src/cmd/account.rs
 #, fuzzy
+msgid "a shared mailbox is kept in step with Outlook as the account it is opened through is: change that account's \"Ask to keep tasks, rules and settings in step with Outlook\" setting instead"
+msgstr "共享邮箱与 Outlook 的同步方式与打开它的账户相同：请改为更改该账户的“询问是否让任务、规则和设置与 Outlook 保持同步”设置"
+
+#. what a command says
+#: crates/engine/src/cmd/account.rs
+#, fuzzy
 msgid "a shared mailbox keeps as much mail offline as the account it is opened through: change that account's"
 msgstr "共享邮箱离线保留邮件的范围与打开它所用的账户相同；请更改该账户的设置"
 
@@ -26817,6 +26934,12 @@ msgstr "小时"
 #, fuzzy
 msgid "iCloud"
 msgstr "iCloud"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "iCloud needs an app-specific password, not your Apple Account password."
+msgstr "iCloud 需要 App 专用密码，而不是您的 Apple 账户密码。"
 
 #. name
 #: crates/ui-egui/src/account_setup.rs
@@ -30039,7 +30162,7 @@ msgid "this series has too many cancelled days"
 msgstr "此重复日程中取消的日期过多"
 
 #. what a command says
-#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/selection.rs
+#: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs crates/engine/src/cmd/calendar/selection.rs
 #, fuzzy
 msgid "this series has too many changed days"
 msgstr "此重复日程中更改的日期过多"
@@ -31228,9 +31351,9 @@ msgstr[0] "已选择 {n} 个日历项目"
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
-msgid "{n} calendar or address book read"
-msgid_plural "{n} calendars and address books read"
-msgstr[0] "已读取 {n} 个日历或通讯录"
+msgid "{n} calendar read"
+msgid_plural "{n} calendars read"
+msgstr[0] "已读取 {n} 个日历"
 
 #. what a command says
 #: crates/engine/src/undo.rs
@@ -31426,6 +31549,20 @@ msgstr[0] "已跳过 {n} 个文件或文件夹：它们不是邮箱文件、是�
 msgid "{n} folder"
 msgid_plural "{n} folders"
 msgstr[0] "{n} 个文件夹"
+
+#. what a command says
+#: crates/engine/src/cmd/gone_folders.rs
+#, fuzzy
+msgid "{n} folder is no longer on its mail server; it's kept on this computer in \"{kept}\", with the mail only this computer has: {names}"
+msgid_plural "{n} folders are no longer on their mail server; they're kept on this computer in \"{kept}\", with the mail only this computer has: {names}"
+msgstr[0] "{n} 个文件夹已不在其邮件服务器上；它们与仅此计算机拥有的邮件一起保留在此计算机的 \"{kept}\" 中：{names}"
+
+#. what a command says
+#: crates/engine/src/cmd/gone_folders.rs
+#, fuzzy
+msgid "{n} folder was removed because its mail server no longer has it: {names}"
+msgid_plural "{n} folders were removed because their mail server no longer has them: {names}"
+msgstr[0] "已删除 {n} 个文件夹，因为邮件服务器上已没有它们：{names}"
 
 #. interface
 #: crates/ui-egui/src/chrome.rs
@@ -31989,6 +32126,13 @@ msgid "{n} rule deleted here is still on the server until MailCraft may change t
 msgid_plural "{n} rules deleted here are still on the server until MailCraft may change the server's rules (File › Info › Ask again)."
 msgstr[0] "此处删除的 {n} 条规则仍保留在服务器上，直到 MailCraft 获准更改服务器规则（文件 › 信息 › 再次询问）。"
 
+#. what a command says
+#: crates/engine/src/cmd/gone_folders.rs
+#, fuzzy
+msgid "{n} rule was turned off because the folder it files into is no longer on the mail server: {names}"
+msgid_plural "{n} rules were turned off because the folders they file into are no longer on the mail server: {names}"
+msgstr[0] "已关闭 {n} 条规则，因为它们归档到的文件夹已不在邮件服务器上：{names}"
+
 #. interface
 #: crates/ui-egui/src/sync_panel.rs
 #, fuzzy
@@ -32486,10 +32630,30 @@ msgstr "−行"
 #~ msgstr "暂时无法从这里删除日历服务器上定期系列中的某一天：请删除整个系列，或在服务器上删除那一天。"
 
 #, fuzzy
-#~ msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
-#~ msgstr "日历\"{name}\"位于日历服务器上：此版本可以读取它，但还不能向其发送更改。"
+#~ msgid "Find signs in to one server at a time: leave one of the two addresses empty, or save and give each server its password in File › Info."
+#~ msgstr "查找一次只登录一台服务器：请将两个地址之一留空，或先保存，再在“文件 › 信息”中为每台服务器输入其密码。"
 
 #, fuzzy
+#~ msgid "Saving sends nothing itself. MailCraft then reads the servers on its own."
+#~ msgstr "保存本身不会发送任何内容。之后 MailCraft 会自行读取服务器。"
+
+#, fuzzy
+#~ msgid "The contacts are on another server: File › Info asks for its password."
+#~ msgstr "联系人在另一台服务器上：“文件 › 信息”会要求输入其密码。"
+
+#, fuzzy
+#~ msgid "{n} calendar or address book read"
+#~ msgid_plural "{n} calendars and address books read"
+#~ msgstr[0] "已读取 {n} 个日历或通讯录"
+
+#, fuzzy
+#~ msgid "a shared mailbox is kept in step as the account it is opened through is: change that account's"
+#~ msgstr "共享邮箱的同步方式与打开它的账户相同：请更改该账户的设置"
+
+#, fuzzy
+#~ msgid "Outlook"
+#~ msgstr "Outlook"
+
 #~ msgid "Sent as written, without anything that runs or tracks. Pictures come from their web address, and recipients' programs decide whether to load them. A message you write shows a simpler copy of this signature; if you edit it there, that copy is sent instead."
 #~ msgstr "按原样发送，不包含可运行内容或跟踪内容。图片来自其网络地址，由收件人的程序决定是否加载。您撰写的邮件显示此签名的简化副本；如果您在邮件中编辑该副本，发送时将使用编辑后的版本。"
 
@@ -32905,4 +33069,16 @@ msgstr "−行"
 #, fuzzy
 #~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
 #~ msgstr "有些邮件无法拖出窗口：尚未完整下载的邮件，以及前 20 封之后的所有邮件。请用“邮件另存为”保存这些邮件。"
+
+#, fuzzy
+#~ msgid "A day of a series on a calendar server that was changed on its own can't be deleted from here yet: delete the whole series, or that day on the server."
+#~ msgstr "日历服务器上单独更改过的系列中的某一天暂时无法从此处删除：请删除整个系列，或在服务器上删除那一天。"
+
+#, fuzzy
+#~ msgid "A series on a calendar server with a day changed on its own can't be changed from here yet: change it on the server."
+#~ msgstr "日历服务器上含有单独更改过的某一天的系列暂时无法从此处更改：请在服务器上更改。"
+
+#, fuzzy
+#~ msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be changed from here: change it on the server."
+#~ msgstr "此约会来自日历服务器的文档未保存在这台计算机上，因此无法在此处更改：请在服务器上更改。"
 

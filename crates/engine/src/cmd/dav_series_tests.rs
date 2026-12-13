@@ -137,15 +137,15 @@ fn with_a_changed_day() -> String {
 
 #[test]
 fn what_cant_be_written_yet_is_refused_and_nothing_waits() {
-    let (mut s, id, series, dir) = kept("refused", &weekly());
+    let (mut s, _, series, dir) = kept("refused", &weekly());
     // One day changed on its own.
     let one = s.run("calendar.edit", &json!({"id": series, "occurrence": "2026-11-16", "title": "Nur heute"}));
     assert!(one.unwrap_err().to_string().contains("can't be changed on its own"));
     assert!(s.mailbox.event_changes.is_empty());
     let _ = std::fs::remove_dir_all(dir);
-    // A series with a day changed on its own there: neither it nor a day of it, nor that day;
-    // the whole of it can be deleted.
-    let (mut s, id2, series, dir) = kept("changed-day", &with_a_changed_day());
+    // A series with a day changed on its own there: neither it nor a day of it, nor that day, nor
+    // the whole of it (its document holds more than one event).
+    let (mut s, _, series, dir) = kept("changed-day", &with_a_changed_day());
     let moved = s.mailbox.events.values().find(|e| !e.origin.series.is_empty()).unwrap().id;
     let skipped = s.mailbox.event(series).unwrap().exceptions.clone();
     for (n, v) in [
@@ -154,6 +154,7 @@ fn what_cant_be_written_yet_is_refused_and_nothing_waits() {
         json!({"items": [{"id": series, "day": "2026-11-23"}]}),
         json!({"id": moved, "title": "Anders"}),
         json!({"id": moved}),
+        json!({"id": series}),
     ]
     .into_iter()
     .enumerate()
@@ -163,9 +164,6 @@ fn what_cant_be_written_yet_is_refused_and_nothing_waits() {
         assert!(r.is_err(), "{n}");
     }
     assert!(s.mailbox.event_changes.is_empty() && s.mailbox.event(series).unwrap().exceptions == skipped);
-    s.run("calendar.delete", &json!({"id": series})).unwrap();
-    assert_eq!(super::deletes(&mut s, id2).len(), 1);
-    let _ = id;
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -176,8 +174,10 @@ fn a_change_waiting_when_another_program_changes_a_day_there_is_given_up_and_the
     assert_eq!(updates(&mut s, id).len(), 1);
     // Before it goes, a read brings the series with a day changed on its own: the change can't
     // be written into that document, so it would wait for good.
-    let out = apply(&mut s, id, None, vec![read(vec![change("s.ics", "\"2\"", &with_a_changed_day())], false, true, "t2")]);
+    apply(&mut s, id, None, vec![read(vec![change("s.ics", "\"2\"", &with_a_changed_day())], false, true, "t2")]);
     assert!(updates(&mut s, id).is_empty());
+    // The next run finds that it can't go.
+    let out = apply(&mut s, id, None, vec![]);
     assert!(s.mailbox.event_changes.is_empty(), "nothing waits");
     assert_eq!(out["kept"], json!(["Jour fixe"]), "the owner is told");
     // Read whole again, which brings the server's version.
@@ -230,4 +230,220 @@ fn a_day_deleted_while_the_last_change_was_on_its_way_goes_up_after_it() {
     assert_eq!(back, [day("2026-11-09"), day("2026-11-16"), day("2026-11-30")]);
     assert!(updates(&mut s, id).is_empty());
     let _ = std::fs::remove_dir_all(dir);
+}
+
+/// A rule MailCraft reads only in part would be simplified on the server when it is written anew: its
+/// time and its repetition stay as they are, and anything else may change.
+#[test]
+fn a_series_by_a_rule_held_only_in_part_keeps_its_times_and_its_rule() {
+    for (n, rule) in ["FREQ=MONTHLY;BYDAY=MO,TU,WE,TH,FR;BYSETPOS=-1", "FREQ=MONTHLY;BYMONTHDAY=2,15", "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;WKST=SU"]
+        .into_iter()
+        .enumerate()
+    {
+        let (mut s, id, series, dir) = kept(&format!("in-part-{n}"), &weekly().replace(RULE, &format!("RRULE:{rule}")));
+        let before = s.mailbox.event(series).unwrap().clone();
+        let later = before.start.add_minutes(30).iso();
+        for (cmd, v) in [
+            ("calendar.edit", json!({"id": series, "start": later})),
+            ("calendar.move", json!({"id": series, "start": later})),
+            ("calendar.edit", json!({"id": series, "recurrence": {"freq": "daily"}})),
+            ("calendar.edit", json!({"id": series, "recurrence": null})),
+        ] {
+            let said = s.run(cmd, &v).unwrap_err().to_string();
+            assert!(said.contains("only in part"), "{rule}: {said}");
+            assert!(s.mailbox.event_changes.is_empty() && *s.mailbox.event(series).unwrap() == before, "{rule}");
+        }
+        s.run("calendar.edit", &json!({"id": series, "title": "Anders"})).unwrap();
+        s.run("calendar.delete", &json!({"items": [{"id": series, "day": before.start.date.iso()}]})).unwrap();
+        // Nor after a change that may go.
+        assert!(s.run("calendar.move", &json!({"id": series, "start": later})).is_err(), "{rule}");
+        let up = updates(&mut s, id);
+        assert!(up[0].body.contains(&format!("RRULE:{rule}\r\n")) && up[0].body.contains("SUMMARY:Anders"), "{rule}:\n{}", up[0].body);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// Days of its own, a rule that takes days away, or a second rule: not changed and not deleted, on no
+/// way there is.
+#[test]
+fn a_series_with_days_or_rules_not_shown_is_left_to_the_server() {
+    for (n, extra) in
+        ["RDATE;TZID=Europe/Berlin:20261110T090000", "EXRULE:FREQ=MONTHLY;COUNT=2", "RRULE:FREQ=MONTHLY;COUNT=2"].into_iter().enumerate()
+    {
+        let (mut s, _, series, dir) = kept(&format!("more-{n}"), &weekly().replace(RULE, &format!("{RULE}\r\n{extra}")));
+        let before = s.mailbox.event(series).unwrap().clone();
+        let later = before.start.add_minutes(60).iso();
+        for (cmd, v) in [
+            ("calendar.edit", json!({"id": series, "title": "Anders"})),
+            ("calendar.edit", json!({"id": series, "start": later})),
+            ("calendar.move", json!({"id": series, "start": later})),
+            ("calendar.delete", json!({"id": series})),
+            ("calendar.delete", json!({"id": series, "occurrence": "2026-11-16"})),
+            ("calendar.delete", json!({"items": [{"id": series, "day": "2026-11-16"}]})),
+        ] {
+            assert!(s.run(cmd, &v).is_err(), "{extra}: {cmd} {v}");
+        }
+        assert!(s.mailbox.event_changes.is_empty() && *s.mailbox.event(series).unwrap() == before, "{extra}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// A skipped day is named as the document names its start, whatever MailCraft would write; what is
+/// skipped already stays as it is written.
+#[test]
+fn a_skipped_day_takes_the_form_of_the_documents_start_and_the_others_stay() {
+    let doc = |start: &str, end: &str, more: &str| {
+        format!(
+            "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:f\r\nDTSTART{start}\r\nDTEND{end}\r\nRRULE:FREQ=DAILY;COUNT=9\r\n{more}SUMMARY:Form\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        )
+    };
+    let whole = "X-MICROSOFT-CDO-ALLDAYEVENT:TRUE\r\n";
+    for (tag, start, end, there, said, more) in [
+        ("floating", ":20261102T090000", ":20261102T093000", "EXDATE:20261103T090000,20261104T090000", "EXDATE:20261106T090000", ""),
+        (
+            "unknown-zone",
+            ";TZID=Nirgendwo:20261102T090000",
+            ";TZID=Nirgendwo:20261102T093000",
+            "EXDATE;TZID=Nirgendwo:20261103T090000",
+            "EXDATE;TZID=Nirgendwo:20261106T090000",
+            "",
+        ),
+        ("midnights", ":20261102T000000", ":20261103T000000", "EXDATE:20261104T000000", "EXDATE:20261106T000000", whole),
+    ] {
+        let (mut s, id, series, dir) = kept(tag, &doc(start, end, &format!("{there}\r\n{more}")));
+        let skipped = s.mailbox.event(series).unwrap().exceptions.clone();
+        s.run("calendar.delete", &json!({"id": series, "occurrence": "2026-11-06"})).unwrap();
+        let body = updates(&mut s, id).remove(0).body;
+        assert!(body.contains(&format!("{there}\r\n")) && body.contains(&format!("{said}\r\n")), "{tag}:\n{body}");
+        assert_eq!(body.matches("EXDATE").count(), 2, "{tag}:\n{body}");
+        let mut all = skipped;
+        all.push(day("2026-11-06"));
+        assert_eq!(read_back(&mut s, id, &body).exceptions, all, "{tag}");
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// A series moved to another day skips the same occurrences and ends with the same one, there and
+/// here; one whose rule names its weekdays stays on them, and isn't moved off them.
+#[test]
+fn a_series_moved_to_another_day_takes_its_skipped_days_and_its_end_along() {
+    let moved = |tag: &str, rule: &str, cmd: &str| {
+        let (mut s, id, series, dir) = kept(tag, &weekly().replace(RULE, rule));
+        let before = s.mailbox.event(series).unwrap().clone();
+        s.run(cmd, &json!({"id": series, "start": before.start.add_days(2).iso()})).unwrap();
+        let up = updates(&mut s, id);
+        let back = read_back(&mut s, id, &up[0].body);
+        let _ = std::fs::remove_dir_all(dir);
+        back
+    };
+    for cmd in ["calendar.move", "calendar.edit"] {
+        let back = moved("to-wednesday", "RRULE:FREQ=WEEKLY;UNTIL=20261221T080000Z", cmd);
+        assert_eq!(back.exceptions, [day("2026-11-11")], "{cmd}");
+        assert_eq!(back.recurrence.unwrap().until, Some(day("2026-12-23")), "{cmd}");
+    }
+    // Named weekdays: refused, as it would start on a day it doesn't repeat on.
+    let (mut s, _, series, dir) = kept("off-its-days", &weekly());
+    let before = s.mailbox.event(series).unwrap().clone();
+    let wednesday = before.start.add_days(2).iso();
+    let said = s.run("calendar.move", &json!({"id": series, "start": wednesday})).unwrap_err().to_string();
+    assert!(said.contains("doesn't repeat on"), "{said}");
+    // With its repetition changed too, it may.
+    s.run("calendar.edit", &json!({"id": series, "start": wednesday, "recurrence": {"freq": "weekly", "byDay": ["wed"], "count": 8}})).unwrap();
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// The last day of a month is a day the next may lack: the same occurrences are skipped, and the
+/// same one is the last. In a calendar of this computer it is no other.
+#[test]
+fn a_monthly_series_moved_skips_and_ends_by_occurrence() {
+    let (mut s, _) = session();
+    let own = s.mailbox.calendars.iter().find(|c| c.origin.account == 0).unwrap().id;
+    let v = json!({"title": "Miete", "calendar": own, "start": "2026-10-31T09:00", "recurrence": {"freq": "monthly", "until": "2027-02-28"}});
+    let e = s.run("calendar.new", &v).unwrap()["id"].as_u64().unwrap();
+    s.run("calendar.delete", &json!({"id": e, "occurrence": "2026-11-30"})).unwrap();
+    s.run("calendar.move", &json!({"id": e, "start": "2026-10-28T09:00"})).unwrap();
+    let now = s.mailbox.event(e).unwrap();
+    assert_eq!((now.exceptions.as_slice(), now.recurrence.as_ref().unwrap().until), ([day("2026-11-28")].as_slice(), Some(day("2027-02-28"))));
+    s.run("calendar.edit", &json!({"id": e, "start": "2026-10-31T09:00"})).unwrap();
+    let now = s.mailbox.event(e).unwrap();
+    assert_eq!((now.exceptions.as_slice(), now.recurrence.as_ref().unwrap().until), ([day("2026-11-30")].as_slice(), Some(day("2027-02-28"))));
+}
+
+/// The answer to a day deleted is lost: what was sent is known by the days it skips, so it is neither
+/// told as a conflict nor lost, and Undo brings the day back there.
+#[test]
+fn a_day_deleted_whose_answer_is_lost_is_settled_by_the_read_and_can_be_undone() {
+    for (tag, undone) in [("lost-kept", false), ("lost-undone", true)] {
+        let (mut s, id, series, dir) = kept(tag, &weekly());
+        s.run("calendar.delete", &json!({"id": series, "occurrence": "2026-11-23"})).unwrap();
+        let sent = updates(&mut s, id).remove(0).body;
+        let server = server_of(&s, id);
+        let updated = vec![mailcraft_model::DavUpdated { href: format!("{COLLECTION}s.ics"), outcome: mailcraft_model::DavPutOver::NotNow }];
+        let lost = mailcraft_model::DavDownload { account: id, email: "ada@example.org".into(), server, updated, ..Default::default() };
+        s.run("sync.applyDav", &json!({"result": lost})).unwrap();
+        if undone {
+            assert!(s.undo());
+        }
+        assert!(super::super::remote::settle_changes(&mut s).is_empty());
+        // (The server names the days it skips in another order.)
+        let theirs = sent
+            .replace("EXDATE;TZID=Europe/Berlin:20261109T090000\r\n", "")
+            .replace("EXDATE;TZID=Europe/Berlin:20261123T090000", "EXDATE;TZID=Europe/Berlin:20261123T090000,20261109T090000");
+        assert_ne!(theirs, sent);
+        let out = apply(&mut s, id, None, vec![read(vec![change("s.ics", "\"2\"", &theirs)], false, true, "t2")]);
+        assert_eq!(out["kept"], json!([]), "{tag}");
+        let up = updates(&mut s, id);
+        if undone {
+            assert_eq!((up.len(), up[0].etag.as_str()), (1, "\"2\""));
+            assert!(up[0].body.contains("EXDATE;TZID=Europe/Berlin:20261109T090000") && !up[0].body.contains("20261123T090000"), "{}", up[0].body);
+        } else {
+            assert!(up.is_empty() && s.mailbox.event_changes.is_empty());
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}
+
+/// A day deleted and nothing else waits as a change: the window's tidying doesn't take it for one
+/// that says nothing.
+#[test]
+fn a_day_deleted_alone_is_a_change_that_says_something() {
+    let (mut s, id, series, dir) = kept("says-something", &weekly());
+    s.run("calendar.delete", &json!({"id": series, "occurrence": "2026-11-23"})).unwrap();
+    assert!(super::super::remote::settle_changes(&mut s).is_empty());
+    assert_eq!(updates(&mut s, id).len(), 1);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// An alarm set to a moment goes along with the series it belongs to.
+#[test]
+fn an_alarm_at_a_moment_moves_with_the_series() {
+    let alarms = "BEGIN:VALARM\r\nACTION:DISPLAY\r\nTRIGGER:-PT15M\r\nEND:VALARM\r\nBEGIN:VALARM\r\nACTION:AUDIO\r\nTRIGGER;VALUE=DATE-TIME:20261102T070000Z\r\nEND:VALARM\r\nEND:VEVENT";
+    let (mut s, id, series, dir) = kept("alarm", &weekly().replace("END:VEVENT", alarms));
+    let start = s.mailbox.event(series).unwrap().start;
+    s.run("calendar.move", &json!({"id": series, "start": start.add_minutes(60).iso()})).unwrap();
+    let body = updates(&mut s, id).remove(0).body;
+    assert!(body.contains("TRIGGER;VALUE=DATE-TIME:20261102T080000Z") && body.contains("TRIGGER:-PT15M"), "{body}");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+/// An appointment there made a series here, and a series made one appointment: both can be changed
+/// again before they go.
+#[test]
+fn an_appointment_made_a_series_and_back_goes_up_and_can_be_changed_meanwhile() {
+    let single = weekly().replace(&format!("{RULE}\r\nEXDATE;TZID=Europe/Berlin:20261109T090000\r\n"), "");
+    let (mut s, id) = session();
+    let _kept = super::kept(&mut s);
+    apply(&mut s, id, Some(listing()), vec![read(vec![change("s.ics", "\"1\"", &single)], true, true, "t1")]);
+    let e = s.mailbox.events.values().find(|e| e.title == "Jour fixe").unwrap().id;
+    s.run("calendar.edit", &json!({"id": e, "recurrence": {"freq": "weekly", "count": 3}})).unwrap();
+    s.run("calendar.edit", &json!({"id": e, "title": "Reihe"})).unwrap();
+    let body = updates(&mut s, id).remove(0).body;
+    assert!(body.contains("COUNT=3") && body.contains("SUMMARY:Reihe"), "{body}");
+    let back = read_back(&mut s, id, &body);
+    assert_eq!(back.recurrence.unwrap().count, Some(3));
+    s.run("calendar.edit", &json!({"id": e, "recurrence": null})).unwrap();
+    s.run("calendar.edit", &json!({"id": e, "title": "Einmal"})).unwrap();
+    let body = updates(&mut s, id).remove(0).body;
+    // (The zone has rules of its own.)
+    assert!(!body.contains("COUNT=3") && !body.contains("EXDATE") && body.contains("SUMMARY:Einmal"), "{body}");
 }
