@@ -643,7 +643,7 @@ pub(crate) mod kit {
                 mark_wrong(ui, &response, &self.t);
             }
             let current = parse_date_input(text);
-            for (icon, step, tip) in [("previous", -1, tl!("The day before")), ("next", 1, tl!("The day after"))] {
+            for (icon, step, tip) in [("moveDown", -1, tl!("The day before")), ("moveUp", 1, tl!("The day after"))] {
                 let button = ui.add_enabled_ui(current.is_some(), |ui| icon_button(ui, icon, tip, 12.0, true)).inner;
                 if button.clicked()
                     && let Some(date) = current
