@@ -135,48 +135,47 @@ pub fn rewrite_resource(
         .collect();
     let mut inserted_new_zones = false;
     while index < lines.len() {
-        if index > 0 && index + 1 < lines.len() {
-            if let Some(component) = components.iter().find(|component| component.start == index) {
-                if component.name == "VTIMEZONE" {
-                    let old_zone = lines.get(component.start..=component.end).ok_or(RewriteError::Invalid)?;
-                    if let Some(tzid) = timezone_id(old_zone) {
-                        seen_zones.insert(tzid);
+        if index > 0
+            && index + 1 < lines.len()
+            && let Some(component) = components.iter().find(|component| component.start == index)
+        {
+            if component.name == "VTIMEZONE" {
+                let old_zone = lines.get(component.start..=component.end).ok_or(RewriteError::Invalid)?;
+                if let Some(tzid) = timezone_id(old_zone) {
+                    seen_zones.insert(tzid);
+                }
+            }
+            if component.name == "VEVENT" && !inserted_new_zones {
+                for (tzid, new_zone) in &new_zones {
+                    if !seen_zones.contains(tzid) {
+                        output.extend(new_zone.iter().cloned());
+                        seen_zones.insert(tzid.clone());
                     }
                 }
-                if component.name == "VEVENT" && !inserted_new_zones {
-                    for (tzid, new_zone) in &new_zones {
-                        if !seen_zones.contains(tzid) {
-                            output.extend(new_zone.iter().cloned());
-                            seen_zones.insert(tzid.clone());
-                        }
-                    }
-                    inserted_new_zones = true;
-                }
-                if removed.contains(&component.start) {
-                    index = component.end.saturating_add(1);
-                    continue;
-                }
-                if let Some(replacement) = replacements.get(&component.start) {
-                    output.extend(replacement.iter().cloned());
-                } else {
-                    output.extend(lines.get(component.start..=component.end).ok_or(RewriteError::Invalid)?.iter().cloned());
-                }
+                inserted_new_zones = true;
+            }
+            if removed.contains(&component.start) {
                 index = component.end.saturating_add(1);
                 continue;
             }
+            if let Some(replacement) = replacements.get(&component.start) {
+                output.extend(replacement.iter().cloned());
+            } else {
+                output.extend(lines.get(component.start..=component.end).ok_or(RewriteError::Invalid)?.iter().cloned());
+            }
+            index = component.end.saturating_add(1);
+            continue;
         }
         output.push(lines.get(index).cloned().ok_or(RewriteError::Invalid)?);
         index += 1;
     }
-    if !inserted_new_zones {
-        if let Some(end) = output.len().checked_sub(1) {
-            let mut insertion = end;
-            for (tzid, new_zone) in &new_zones {
-                if !seen_zones.contains(tzid) {
-                    output.splice(insertion..insertion, new_zone.iter().cloned());
-                    insertion = insertion.saturating_add(new_zone.len());
-                    seen_zones.insert(tzid.clone());
-                }
+    if !inserted_new_zones && let Some(end) = output.len().checked_sub(1) {
+        let mut insertion = end;
+        for (tzid, new_zone) in &new_zones {
+            if !seen_zones.contains(tzid) {
+                output.splice(insertion..insertion, new_zone.iter().cloned());
+                insertion = insertion.saturating_add(new_zone.len());
+                seen_zones.insert(tzid.clone());
             }
         }
     }
@@ -452,10 +451,10 @@ fn merge_component(
         if let Some(property) = ContentLine::parse(line)
             && managed.contains(property.name.as_str())
         {
-            if emitted.insert(property.name.clone()) {
-                if let Some(lines) = generated_properties.get(&property.name) {
-                    output.extend(lines.iter().cloned());
-                }
+            if emitted.insert(property.name.clone())
+                && let Some(lines) = generated_properties.get(&property.name)
+            {
+                output.extend(lines.iter().cloned());
             }
         } else {
             output.push(line.clone());
@@ -469,10 +468,11 @@ fn merge_component(
             output.extend(lines.iter().cloned());
         }
     }
-    if alarms_changed && !emitted_alarm {
-        if let Some(alarm) = new_alarms.first() {
-            output.extend(alarm.iter().cloned());
-        }
+    if alarms_changed
+        && !emitted_alarm
+        && let Some(alarm) = new_alarms.first()
+    {
+        output.extend(alarm.iter().cloned());
     }
     output.push(original.last().cloned().ok_or(RewriteError::Invalid)?);
     Ok(output)

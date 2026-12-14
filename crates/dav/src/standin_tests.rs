@@ -241,7 +241,7 @@ fn wildcard_if_match_cannot_overwrite_a_concurrent_change() {
     assert_eq!(s.body_of("work", "a.ics"), Some(concurrent));
     assert_eq!(s.etag_of("work", "a.ics"), Some(current));
     assert_eq!(s.writes(), writes);
-    assert!(matches!(request, Err(crate::request::RequestError::Invalid)));
+    assert!(matches!(request, Err(crate::request::RequestError::InvalidEntityTag)));
 }
 
 #[test]
@@ -267,7 +267,7 @@ fn wildcard_if_match_cannot_delete_a_concurrent_change() {
     assert_eq!(s.count("work"), 1);
     assert_eq!(s.etag_of("work", "a.ics"), Some(current));
     assert_eq!(s.writes(), writes);
-    assert!(matches!(request, Err(crate::request::RequestError::Invalid)));
+    assert!(matches!(request, Err(crate::request::RequestError::InvalidEntityTag)));
 }
 
 #[test]

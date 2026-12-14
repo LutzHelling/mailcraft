@@ -212,9 +212,10 @@ fn invalid_calendar_sign_in_is_not_saved_or_sent() {
     let id = subscribe(&mut app);
     assert!(app.save_subscription_credentials(id, "bad:user", "password").is_err());
     assert!(app.save_subscription_credentials(id, "user", "bad\r\nX-Injected: yes").is_err());
-    assert!(store.kept.lock().unwrap().is_empty());
+    assert_eq!(store.kept.lock().unwrap().values().map(String::as_str).collect::<Vec<_>>(), [ADDRESS]);
+    assert_eq!(app.subscription_credentials(id), (String::new(), String::new()));
     looks(&mut app);
-    assert!(asked.lock().unwrap().is_empty());
+    assert_eq!(asked.lock().unwrap().as_slice(), [(id, ADDRESS.to_string(), String::new(), String::new(), String::new())]);
 }
 
 #[test]
