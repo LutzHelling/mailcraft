@@ -12258,7 +12258,7 @@ msgid "New Mailbox"
 msgstr "ახალი საფოსტო ყუთი"
 
 #. command label, interface
-#: crates/engine/src/cmd/calendar.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/forms.rs
+#: crates/engine/src/cmd/calendar.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "New Meeting"
 msgstr "ახალი შეხვედრა"
@@ -15178,6 +15178,12 @@ msgstr "ფაილები წინასწარ ნახეთ მხო
 #, fuzzy
 msgid "Preview lines in the message list"
 msgstr "წინასწარი ხედის სტრიქონები წერილების სიაში"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Preview: appointments can be changed here too where the server allows it, and contacts aren't read yet."
+msgstr "გადახედვა: შეხვედრების შეცვლა აქაც შეიძლება, სადაც სერვერი ამის უფლებას იძლევა; კონტაქტები ჯერ არ იკითხება."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
@@ -20882,6 +20888,14 @@ msgstr "წინა დღე"
 msgid "The day of this meeting is not one the account's calendar can be asked about."
 msgstr "ამ შეხვედრის დღის შესახებ ანგარიშის კალენდრის გამოკითხვა შეუძლებელია."
 
+#. what a command says
+#: crates/engine/src/session.rs
+#, fuzzy
+msgid "The deletion of {n} event had been sent to its calendar server before it was undone: if the server took it, the event is gone."
+msgid_plural "The deletions of {n} events had been sent to their calendar server before they were undone: those it took are gone."
+msgstr[0] "{n} მოვლენის წაშლა კალენდრის სერვერზე უკვე გაგზავნილი იყო, სანამ გაუქმდებოდა: თუ სერვერმა შეასრულა, მოვლენა აღარ არსებობს."
+msgstr[1] "{n} მოვლენის წაშლა კალენდრის სერვერზე უკვე გაგზავნილი იყო, სანამ გაუქმდებოდა: წაშლილები აღარ არსებობს."
+
 #. interface
 #: crates/ui-egui/src/report_problem.rs
 #, fuzzy
@@ -23024,7 +23038,7 @@ msgid "This build doesn't check for new versions."
 msgstr "ეს ანაწყობი ახალ ვერსიებს არ ამოწმებს."
 
 #. interface
-#: crates/ui-egui/src/calendar_view.rs
+#: crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "This calendar can only be read: new items can't go to it"
 msgstr "ეს კალენდარი მხოლოდ წაკითხვადია: მასში ახალი ელემენტების დამატება შეუძლებელია"
@@ -33291,16 +33305,4 @@ msgstr "−სტრ."
 #, fuzzy
 #~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
 #~ msgstr "ზოგიერთი შეტყობინების ფანჯრის გარეთ გადატანა ვერ მოხერხდა: ისინი, რომლებიც სრულად ჩამოტვირთული არ არის, და პირველ 20-ს მიღმა მყოფი ყველა. შეინახეთ ისინი ბრძანებით „შეტყობინების შენახვა როგორც“."
-
-#, fuzzy
-#~ msgid "A day of a series on a calendar server that was changed on its own can't be deleted from here yet: delete the whole series, or that day on the server."
-#~ msgstr "კალენდრის სერვერზე სერიის ცალკე შეცვლილი დღე აქედან ჯერ ვერ წაიშლება: წაშალეთ მთელი სერია, ან ეს დღე სერვერზე."
-
-#, fuzzy
-#~ msgid "A series on a calendar server with a day changed on its own can't be changed from here yet: change it on the server."
-#~ msgstr "კალენდრის სერვერზე სერია ცალკე შეცვლილი დღით აქედან ჯერ ვერ შეიცვლება: შეცვალეთ სერვერზე."
-
-#, fuzzy
-#~ msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be changed from here: change it on the server."
-#~ msgstr "ამ შეხვედრის დოკუმენტი კალენდრის სერვერიდან ამ კომპიუტერზე არ ინახება, ამიტომ აქედან ვერ შეიცვლება: შეცვალეთ სერვერზე."
 

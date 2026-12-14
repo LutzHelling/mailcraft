@@ -12233,7 +12233,7 @@ msgid "New Mailbox"
 msgstr "新しいメールボックス"
 
 #. command label, interface
-#: crates/engine/src/cmd/calendar.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/forms.rs
+#: crates/engine/src/cmd/calendar.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "New Meeting"
 msgstr "新しい会議"
@@ -15152,6 +15152,12 @@ msgstr "差出人を信頼できる場合のみ、ファイルをプレビュー
 #, fuzzy
 msgid "Preview lines in the message list"
 msgstr "メッセージ一覧のプレビュー行数"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Preview: appointments can be changed here too where the server allows it, and contacts aren't read yet."
+msgstr "プレビュー: サーバーが許可している場合は、ここでも予定を変更できます。連絡先はまだ読み込まれません。"
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
@@ -20847,6 +20853,13 @@ msgstr "前日"
 msgid "The day of this meeting is not one the account's calendar can be asked about."
 msgstr "この会議の日付は、アカウントの予定表に問い合わせできる日付ではありません。"
 
+#. what a command says
+#: crates/engine/src/session.rs
+#, fuzzy
+msgid "The deletion of {n} event had been sent to its calendar server before it was undone: if the server took it, the event is gone."
+msgid_plural "The deletions of {n} events had been sent to their calendar server before they were undone: those it took are gone."
+msgstr[0] "{n} 件の予定の削除は、元に戻す前にカレンダー サーバーへ送信されていました。サーバーが削除した場合、その予定は失われています。"
+
 #. interface
 #: crates/ui-egui/src/report_problem.rs
 #, fuzzy
@@ -22981,7 +22994,7 @@ msgid "This build doesn't check for new versions."
 msgstr "このビルドは新しいバージョンの確認を行いません。"
 
 #. interface
-#: crates/ui-egui/src/calendar_view.rs
+#: crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "This calendar can only be read: new items can't go to it"
 msgstr "この予定表は読み取り専用です。新しいアイテムは追加できません"
@@ -32777,16 +32790,4 @@ msgstr "−行"
 #, fuzzy
 #~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
 #~ msgstr "一部のメッセージはウィンドウの外へドラッグできませんでした。完全にダウンロードされていないものと、最初の 20 件を超えるものです。それらは「メッセージを名前を付けて保存」で保存してください。"
-
-#, fuzzy
-#~ msgid "A day of a series on a calendar server that was changed on its own can't be deleted from here yet: delete the whole series, or that day on the server."
-#~ msgstr "カレンダー サーバー上の定期的な予定のうち個別に変更された日は、まだここから削除できません。定期的な予定全体を削除するか、サーバーでその日を削除してください。"
-
-#, fuzzy
-#~ msgid "A series on a calendar server with a day changed on its own can't be changed from here yet: change it on the server."
-#~ msgstr "個別に変更された日があるカレンダー サーバー上の定期的な予定は、まだここから変更できません。サーバーで変更してください。"
-
-#, fuzzy
-#~ msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be changed from here: change it on the server."
-#~ msgstr "この予定のカレンダー サーバーのドキュメントはこのコンピューターに保持されていません。そのため、ここからは変更できません。サーバーで変更してください。"
 

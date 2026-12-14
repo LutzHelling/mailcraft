@@ -880,7 +880,7 @@ fn events_stay(out: &mut Mailbox, touched: &Touched, now: &Mailbox) {
 /// brought into the others. Not one the change itself made or took away, nor one of an account that
 /// `out` has not or has under other settings, nor one `out` has no room for.
 fn dav_staying<'a>(out: &Mailbox, touched: &Touched, now: &'a Mailbox) -> Vec<&'a Calendar> {
-    let server = |mb: &Mailbox, id: Id| mb.account(id).and_then(|a| a.dav.as_ref().map(|d| d.identity(&a.email)));
+    let email = |mb: &Mailbox, id: Id| mb.account(id).map(|a| a.email.trim().to_lowercase());
     let of = |c: &Calendar| (c.origin.account, c.origin.id.clone());
     let have: HashSet<(Id, String)> = out.calendars.iter().map(of).collect();
     let since = |c: &&Calendar| {
@@ -888,7 +888,8 @@ fn dav_staying<'a>(out: &Mailbox, touched: &Touched, now: &'a Mailbox) -> Vec<&'
             && !touched.changed_calendars.contains(&c.id)
             && out.calendar(c.id).is_none()
             && !have.contains(&of(c))
-            && server(out, c.origin.account) == server(now, c.origin.account)
+            && email(out, c.origin.account) == email(now, c.origin.account)
+            && crate::cmd::dav_sync::same_calendar_server(out, now, c.origin.account)
     };
     let room = crate::cmd::dav_sync::MAX_CALENDARS.saturating_sub(out.calendars.len());
     now.calendars.iter().filter(since).take(room).collect()

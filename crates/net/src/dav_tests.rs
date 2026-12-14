@@ -725,6 +725,39 @@ fn a_redirect_to_another_origin_goes_nowhere_and_takes_no_password() {
     assert!(held.asked.borrow().is_empty(), "the password was not even looked up");
 }
 
+/// A change the server sends elsewhere on its own origin goes nowhere, is tried again, and that is said.
+#[test]
+fn a_change_that_is_redirected_is_said() {
+    let (collection, href, etag) =
+        ("https://dav.example.org/cal/work/".to_string(), "https://dav.example.org/cal/work/a.ics".to_string(), "\"1\"".to_string());
+    let body = "BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n".to_string();
+    let asks = [
+        DavAsk {
+            creates: vec![mailcraft_model::DavCreate { event: 1, collection: collection.clone(), name: "n".into(), body: body.clone() }],
+            ..from_token(&[])
+        },
+        DavAsk {
+            deletes: vec![mailcraft_model::DavDelete { collection: collection.clone(), href: href.clone(), etag: etag.clone() }],
+            ..from_token(&[])
+        },
+        DavAsk { updates: vec![mailcraft_model::DavUpdate { collection, href, etag, body }], ..from_token(&[]) },
+    ];
+    for ask in asks {
+        let x = Scripted::new(|request| match kind(request) {
+            "sync" => multistatus("<d:sync-token>t2</d:sync-token>"),
+            "state" => multistatus(""),
+            _ => HttpResponse::new(307, Vec::new()).with_field("location", "/elsewhere/a.ics"),
+        });
+        let out = run(&ask, &Held::new(Some(PASSWORD)).lookup(), &x, NOW, &Limits::default());
+        assert_eq!(out.problem, DavProblem::ServerErrors);
+        assert!(x.seen.borrow().iter().all(|(url, _)| !url.contains("elsewhere")), "nothing goes there");
+        let not_now = out.created.iter().all(|c| c.outcome == mailcraft_model::DavPut::NotNow)
+            && out.deleted.iter().all(|c| c.outcome == mailcraft_model::DavGone::NotNow)
+            && out.updated.iter().all(|c| c.outcome == mailcraft_model::DavPutOver::NotNow);
+        assert!(not_now && out.created.len() + out.deleted.len() + out.updated.len() == 1);
+    }
+}
+
 #[test]
 fn a_redirect_on_the_same_origin_is_followed_one_step_at_a_time_up_to_five() {
     let hops = RefCell::new(0usize);

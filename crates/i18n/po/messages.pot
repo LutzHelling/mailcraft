@@ -10159,7 +10159,7 @@ msgid "New Mailbox"
 msgstr ""
 
 #. command label, interface
-#: crates/engine/src/cmd/calendar.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/forms.rs
+#: crates/engine/src/cmd/calendar.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/forms.rs
 msgid "New Meeting"
 msgstr ""
 
@@ -12586,6 +12586,11 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/backstage.rs
 msgid "Preview lines in the message list"
+msgstr ""
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+msgid "Preview: appointments can be changed here too where the server allows it, and contacts aren't read yet."
 msgstr ""
 
 #. interface
@@ -17306,6 +17311,13 @@ msgstr ""
 msgid "The day of this meeting is not one the account's calendar can be asked about."
 msgstr ""
 
+#. what a command says
+#: crates/engine/src/session.rs
+msgid "The deletion of {n} event had been sent to its calendar server before it was undone: if the server took it, the event is gone."
+msgid_plural "The deletions of {n} events had been sent to their calendar server before they were undone: those it took are gone."
+msgstr[0] ""
+msgstr[1] ""
+
 #. interface
 #: crates/ui-egui/src/report_problem.rs
 msgid "The diagnostics are too long for a report. Untick Include diagnostics, or open it on GitHub."
@@ -19095,7 +19107,7 @@ msgid "This build doesn't check for new versions."
 msgstr ""
 
 #. interface
-#: crates/ui-egui/src/calendar_view.rs
+#: crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs
 msgid "This calendar can only be read: new items can't go to it"
 msgstr ""
 

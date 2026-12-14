@@ -12284,7 +12284,7 @@ msgid "New Mailbox"
 msgstr "Nowa skrzynka pocztowa"
 
 #. command label, interface
-#: crates/engine/src/cmd/calendar.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/forms.rs
+#: crates/engine/src/cmd/calendar.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "New Meeting"
 msgstr "Nowe spotkanie"
@@ -15205,6 +15205,12 @@ msgstr "Wyświetlaj podgląd plików tylko wtedy, gdy ufasz nadawcy."
 #, fuzzy
 msgid "Preview lines in the message list"
 msgstr "Wiersze podglądu na liście wiadomości"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Preview: appointments can be changed here too where the server allows it, and contacts aren't read yet."
+msgstr "Podgląd: terminy można zmieniać także tutaj, jeśli serwer na to pozwala; kontakty nie są jeszcze odczytywane."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
@@ -20919,6 +20925,15 @@ msgstr "Dzień przed"
 msgid "The day of this meeting is not one the account's calendar can be asked about."
 msgstr "O dzień tego spotkania nie można zapytać kalendarza konta."
 
+#. what a command says
+#: crates/engine/src/session.rs
+#, fuzzy
+msgid "The deletion of {n} event had been sent to its calendar server before it was undone: if the server took it, the event is gone."
+msgid_plural "The deletions of {n} events had been sent to their calendar server before they were undone: those it took are gone."
+msgstr[0] "Usunięcie {n} wydarzenia wysłano do serwera kalendarza, zanim je cofnięto: jeśli serwer je wykonał, wydarzenia już nie ma."
+msgstr[1] "Usunięcia {n} wydarzeń wysłano do serwera kalendarza, zanim je cofnięto: tych, które usunął, już nie ma."
+msgstr[2] "Usunięcia {n} wydarzeń wysłano do serwera kalendarza, zanim je cofnięto: tych, które usunął, już nie ma."
+
 #. interface
 #: crates/ui-egui/src/report_problem.rs
 #, fuzzy
@@ -23071,7 +23086,7 @@ msgid "This build doesn't check for new versions."
 msgstr "Ta wersja programu nie sprawdza dostępności nowych wersji."
 
 #. interface
-#: crates/ui-egui/src/calendar_view.rs
+#: crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "This calendar can only be read: new items can't go to it"
 msgstr "Ten kalendarz można tylko odczytywać: nie można do niego dodawać nowych elementów"
@@ -33476,16 +33491,4 @@ msgstr "−Wiersze"
 #, fuzzy
 #~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
 #~ msgstr "Nie udało się przeciągnąć niektórych wiadomości poza okno: tych, które nie są w całości pobrane, oraz wszystkich po pierwszych 20. Zapisz je poleceniem Zapisz wiadomość jako."
-
-#, fuzzy
-#~ msgid "A day of a series on a calendar server that was changed on its own can't be deleted from here yet: delete the whole series, or that day on the server."
-#~ msgstr "Dnia serii na serwerze kalendarza zmienionego osobno nie można jeszcze stąd usunąć: usuń całą serię lub ten dzień na serwerze."
-
-#, fuzzy
-#~ msgid "A series on a calendar server with a day changed on its own can't be changed from here yet: change it on the server."
-#~ msgstr "Serii na serwerze kalendarza z osobno zmienionym dniem nie można jeszcze stąd zmienić: zmień ją na serwerze."
-
-#, fuzzy
-#~ msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be changed from here: change it on the server."
-#~ msgstr "Dokument tego spotkania z serwera kalendarza nie jest przechowywany na tym komputerze, więc nie można go tu zmienić: zmień je na serwerze."
 

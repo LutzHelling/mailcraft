@@ -434,7 +434,10 @@ impl Run<'_> {
                     out.created.push(answer);
                     self.write_stopped(problem);
                 }
-                Err(_) => out.created.push(answer),
+                Err(_) => {
+                    self.errors = true;
+                    out.created.push(answer);
+                }
             }
         }
     }
@@ -482,7 +485,10 @@ impl Run<'_> {
                     out.deleted.push(answer);
                     self.write_stopped(problem);
                 }
-                Err(_) => out.deleted.push(answer),
+                Err(_) => {
+                    self.errors = true;
+                    out.deleted.push(answer);
+                }
             }
         }
     }
@@ -530,7 +536,11 @@ impl Run<'_> {
                     out.updated.push(answer);
                     self.write_stopped(problem);
                 }
-                Err(_) => out.updated.push(answer),
+                // (Redirected, or an answer too large: said, as it is tried again.)
+                Err(_) => {
+                    self.errors = true;
+                    out.updated.push(answer);
+                }
             }
         }
     }

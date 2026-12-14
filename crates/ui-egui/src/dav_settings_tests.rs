@@ -7,7 +7,7 @@ use mailcraft_engine::Session;
 use mailcraft_model::{DavProblem, Id};
 use serde_json::json;
 
-use crate::dav_settings::{DavSettings, own_calendars_elsewhere, status};
+use crate::dav_settings::{DavSettings, own_calendars_elsewhere, preview, status};
 use crate::{MailApp, Services};
 
 const NOW: i64 = 1_791_993_600;
@@ -1208,4 +1208,12 @@ fn file_info_says_another_servers_calendars_for_a_jmap_account_not_read_yet() {
         let h = egui_kittest::Harness::builder().with_accessibility_check(false).allow_missing_glyphs().build_ui_state(row, a);
         assert!(h.query_by_label(line).is_some(), "{kind:?}");
     }
+}
+
+/// The line about the preview says that calendars are only read while nothing goes up, and not once
+/// changes do.
+#[test]
+fn the_preview_line_says_whether_calendars_are_only_read() {
+    assert!(preview(false).contains("read-only"));
+    assert!(!preview(true).contains("read-only") && preview(true).contains("can be changed here"));
 }

@@ -12258,7 +12258,7 @@ msgid "New Mailbox"
 msgstr "תיבת דואר חדשה"
 
 #. command label, interface
-#: crates/engine/src/cmd/calendar.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/forms.rs
+#: crates/engine/src/cmd/calendar.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "New Meeting"
 msgstr "פגישה חדשה"
@@ -15178,6 +15178,12 @@ msgstr "מומלץ להציג תצוגה מקדימה של קבצים רק כש�
 #, fuzzy
 msgid "Preview lines in the message list"
 msgstr "שורות תצוגה מקדימה ברשימת ההודעות"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Preview: appointments can be changed here too where the server allows it, and contacts aren't read yet."
+msgstr "תצוגה מקדימה: אפשר לשנות פגישות גם כאן היכן שהשרת מאפשר, ואנשי הקשר עדיין אינם נקראים."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
@@ -20883,6 +20889,14 @@ msgstr "ביום שלפני כן"
 msgid "The day of this meeting is not one the account's calendar can be asked about."
 msgstr "לא ניתן לתשאל את לוח השנה של החשבון לגבי היום של פגישה זו."
 
+#. what a command says
+#: crates/engine/src/session.rs
+#, fuzzy
+msgid "The deletion of {n} event had been sent to its calendar server before it was undone: if the server took it, the event is gone."
+msgid_plural "The deletions of {n} events had been sent to their calendar server before they were undone: those it took are gone."
+msgstr[0] "המחיקה של אירוע {n} כבר נשלחה לשרת היומן לפני שבוטלה: אם השרת ביצע אותה, האירוע איננו."
+msgstr[1] "המחיקות של {n} אירועים כבר נשלחו לשרת היומן לפני שבוטלו: אלה שהשרת מחק אינם."
+
 #. interface
 #: crates/ui-egui/src/report_problem.rs
 #, fuzzy
@@ -23026,7 +23040,7 @@ msgid "This build doesn't check for new versions."
 msgstr "גרסה זו אינה בודקת אם קיימות גרסאות חדשות."
 
 #. interface
-#: crates/ui-egui/src/calendar_view.rs
+#: crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "This calendar can only be read: new items can't go to it"
 msgstr "לוח שנה זה לקריאה בלבד; אי אפשר להוסיף אליו פריטים חדשים"
@@ -33019,16 +33033,4 @@ msgstr "−שורות"
 #, fuzzy
 #~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
 #~ msgstr "לא ניתן היה לגרור חלק מההודעות אל מחוץ לחלון: אלה שלא הורדו במלואן וכל מה שמעבר ל-20 הראשונות. שמרו אותן באמצעות שמירת הודעה בשם."
-
-#, fuzzy
-#~ msgid "A day of a series on a calendar server that was changed on its own can't be deleted from here yet: delete the whole series, or that day on the server."
-#~ msgstr "עדיין אי אפשר למחוק מכאן יום של סדרה בשרת יומן ששונה בנפרד: מחק את כל הסדרה, או את היום הזה בשרת."
-
-#, fuzzy
-#~ msgid "A series on a calendar server with a day changed on its own can't be changed from here yet: change it on the server."
-#~ msgstr "עדיין אי אפשר לשנות מכאן סדרה בשרת יומן שיש בה יום ששונה בנפרד: שנה אותה בשרת."
-
-#, fuzzy
-#~ msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be changed from here: change it on the server."
-#~ msgstr "המסמך של פגישה זו משרת היומן אינו שמור במחשב זה, ולכן אי אפשר לשנות אותה מכאן: שנה אותה בשרת."
 

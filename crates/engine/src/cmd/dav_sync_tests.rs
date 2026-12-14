@@ -1210,8 +1210,9 @@ fn updates(s: &mut Session, id: Id) -> Vec<mailcraft_model::DavUpdate> {
 
 fn update_answer(s: &mut Session, id: Id, outcome: mailcraft_model::DavPutOver) -> Value {
     let server = server_of(s, id);
+    let generation = s.dav_generation.get(&id).copied().unwrap_or(0);
     let updated = vec![mailcraft_model::DavUpdated { href: format!("{COLLECTION}a.ics"), outcome }];
-    let download = DavDownload { account: id, email: "ada@example.org".into(), server, updated, ..Default::default() };
+    let download = DavDownload { account: id, email: "ada@example.org".into(), server, generation, updated, ..Default::default() };
     s.run("sync.applyDav", &json!({"result": download})).unwrap()
 }
 
@@ -3253,6 +3254,187 @@ fn events_of_the_accounts_other_server_take_no_room() {
     s.mailbox.add_event(event).unwrap();
     let said = apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"1\"", &self::event("a", 2, "A"))], true, true, "")]);
     assert_eq!((said["added"].clone(), said["problem"].clone()), (json!(1), json!("none")), "{said}");
+}
+
+/// The settings of an Exchange account's calendar server changed (a contacts address), so that its
+/// calendar is read again under another id, and an undo past that: the deletion of what may have gone
+/// up waits for the calendar server, and is never offered to the Exchange one.
+#[test]
+fn a_deletion_for_a_calendar_server_is_never_offered_to_exchange() {
+    for read_before in [true, false] {
+        let (mut s, id) = session();
+        let url = "https://exchange.example.org/EWS/Exchange.asmx".to_string();
+        let a = s.mailbox.account_mut(id).unwrap();
+        (a.kind, a.ews) = (mailcraft_model::AccountKind::Exchange, Some(mailcraft_model::EwsServer { url, ..Default::default() }));
+        let brought = |s: &mut Session| apply(s, id, Some(listing()), vec![read(vec![], true, true, "t1")]);
+        let calendar = |s: &Session| s.mailbox.calendars.iter().find(|c| c.origin.id == COLLECTION).map(|c| c.id);
+        if read_before {
+            brought(&mut s);
+        }
+        // (With an event here already, so that the mailbox has its zone.)
+        s.run("calendar.new", &json!({"title": "Hier", "start": "2026-11-20T08:00", "end": "2026-11-20T09:00"})).unwrap();
+        s.forget_history();
+        let was = calendar(&s);
+        let homes = json!({"id": id, "contactHomes": ["https://dav.example.org/card/ada/"]});
+        s.run("account.davSet", &homes).unwrap();
+        brought(&mut s);
+        let cal = calendar(&s).unwrap();
+        assert_ne!(Some(cal), was);
+        let v = json!({"title": "Neu", "start": "2026-11-21T10:00", "end": "2026-11-21T11:00", "calendar": cal});
+        let e = s.run("calendar.new", &v).unwrap()["id"].as_u64().unwrap();
+        let up = creates(&mut s, id);
+        answered(&mut s, id, vec![answer(e, &up[0].name, mailcraft_model::DavPut::NotNow)]);
+        assert!(s.undo() && s.undo());
+        assert!(s.mailbox.account(id).unwrap().dav.as_ref().unwrap().contact_homes.is_empty());
+        let offered = super::remote::event_upload(&s, id).unwrap().ops;
+        assert!(offered.is_empty(), "read_before={read_before}: {offered:?}");
+        let waits: Vec<_> = s.mailbox.event_changes.iter().map(|c| (c.kind, c.base.as_ref().map(|b| b.calendar))).collect();
+        assert_eq!(waits.len(), 1);
+        assert_eq!(waits[0].0, mailcraft_model::remote::EventChangeKind::Delete);
+        if read_before {
+            assert_eq!(waits[0].1, was, "it names the calendar there is now");
+        }
+    }
+}
+
+/// The same homes in another order are the same server: a change that waits goes on waiting when that is
+/// undone, whether it went without an answer or not yet.
+#[test]
+fn an_undo_of_homes_put_in_another_order_keeps_what_waits() {
+    for went in [false, true] {
+        let (mut s, id, _, _kept) = theirs();
+        let (a, b) = ("https://dav.example.org/cal/ada/", "https://dav.example.org/cal/team/");
+        s.run("account.davSet", &json!({"id": id, "calendarHomes": [a, b]})).unwrap();
+        apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"7\"", &event("a", 22, "Vom Server"))], true, true, "t1")]);
+        let e = s.mailbox.events.values().find(|e| e.title == "Vom Server").unwrap().id;
+        s.run("calendar.edit", &json!({"id": e, "title": "Meins"})).unwrap();
+        if went {
+            assert_eq!(updates(&mut s, id).len(), 1);
+            update_answer(&mut s, id, mailcraft_model::DavPutOver::NotNow);
+        }
+        let waits = s.mailbox.event_changes.clone();
+        s.run("account.davSet", &json!({"id": id, "calendarHomes": [b, a]})).unwrap();
+        assert_eq!(s.mailbox.event_changes, waits, "no other server");
+        assert!(s.undo());
+        assert_eq!((s.mailbox.event(e).unwrap().title.as_str(), &s.mailbox.event_changes), ("Meins", &waits), "went={went}");
+        assert_eq!(updates(&mut s, id).len(), 1, "went={went}");
+    }
+}
+
+/// A deletion that may have reached the server, undone, and then the step before the event was read:
+/// it may be gone in both places, and that is said. Nothing is said of an edit.
+#[test]
+fn a_deletion_that_went_and_is_passed_by_an_undo_is_said() {
+    for deleted in [true, false] {
+        let (mut s, id) = session();
+        let _kept = kept(&mut s);
+        s.run("calendar.new", &json!({"title": "Hier", "start": "2026-11-20T10:00", "end": "2026-11-20T11:00"})).unwrap();
+        apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"7\"", &event("a", 22, "Vom Server"))], true, true, "t1")]);
+        let e = s.mailbox.events.values().find(|e| e.title == "Vom Server").unwrap().id;
+        if deleted {
+            s.run("calendar.delete", &json!({"id": e})).unwrap();
+            assert_eq!(deletes(&mut s, id).len(), 1);
+            gone_answer(&mut s, id, mailcraft_model::DavGone::NotNow);
+        } else {
+            s.run("calendar.edit", &json!({"id": e, "title": "Meins"})).unwrap();
+            assert_eq!(updates(&mut s, id).len(), 1);
+            update_answer(&mut s, id, mailcraft_model::DavPutOver::NotNow);
+        }
+        assert!(s.undo());
+        assert!(s.undo_said().is_empty(), "{:?}", s.undo_said());
+        assert!(s.undo());
+        assert_eq!(s.undo_said().len(), usize::from(deleted), "{:?}", s.undo_said());
+        assert!(s.mailbox.event(e).is_none() && s.mailbox.event_changes.is_empty());
+    }
+}
+
+/// What has a calendar server's address for an id is never offered to an Exchange server, also when
+/// neither its event nor its calendar is here any more to say whose it is.
+#[test]
+fn a_change_with_a_web_address_is_never_offered_to_exchange() {
+    use mailcraft_model::remote::{EventChange, EventChangeKind};
+    let (mut s, id) = session();
+    s.mailbox.account_mut(id).unwrap().kind = mailcraft_model::AccountKind::Exchange;
+    let deletion = |remote: &str| {
+        let origin = mailcraft_model::Origin { account: id, id: remote.into(), change_key: "k".into(), ..Default::default() };
+        let base = Some(Box::new(mailcraft_model::Event { calendar: 900, origin, ..Default::default() }));
+        EventChange { account: id, event: 901, kind: EventChangeKind::Delete, remote: remote.into(), base, ..Default::default() }
+    };
+    s.mailbox.event_changes = vec![deletion(&format!("{COLLECTION}a.ics")), deletion("AAMkAGI2")];
+    let offered: Vec<_> = super::remote::event_upload(&s, id).unwrap().ops.into_iter().map(|op| op.remote).collect();
+    assert_eq!(offered, ["AAMkAGI2"]);
+}
+
+/// A new appointment in a calendar that may only be read by now waits for the calendar server, not
+/// for the Exchange one.
+#[test]
+fn what_waits_in_a_calendar_that_became_read_only_is_not_offered_to_exchange() {
+    let (mut s, id, cal, e) = made();
+    let a = s.mailbox.account_mut(id).unwrap();
+    a.kind = mailcraft_model::AccountKind::Exchange;
+    a.dav.as_mut().unwrap().collections.iter_mut().for_each(|c| c.read_only = true);
+    assert!(!super::remote::dav_addable(&s.mailbox, cal) && s.mailbox.event_changes.iter().any(|c| c.event == e));
+    assert!(super::remote::event_upload(&s, id).unwrap().ops.is_empty());
+}
+
+/// The event whose deletion went was read again under another id since the settings changed: undone past
+/// that too, it is here under its first id, and goes on waiting as that one.
+#[test]
+fn a_deletion_undone_past_the_settings_waits_for_the_event_there_is() {
+    let (mut s, id, first, _kept) = theirs();
+    s.run("account.davSet", &json!({"id": id, "contactHomes": ["https://dav.example.org/card/ada/"]})).unwrap();
+    apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"7\"", &event("a", 22, "Vom Server"))], true, true, "t1")]);
+    let e = s.mailbox.events.values().find(|e| e.title == "Vom Server").unwrap().id;
+    assert_ne!(e, first);
+    s.run("calendar.delete", &json!({"id": e})).unwrap();
+    assert_eq!(deletes(&mut s, id).len(), 1);
+    // (The answer is lost.)
+    let (server, generation) = (server_of(&s, id), s.dav_generation.get(&id).copied().unwrap_or(0));
+    let lost = DavDownload { account: id, email: "ada@example.org".into(), server, generation, ..Default::default() };
+    s.run("sync.applyDav", &json!({"result": lost})).unwrap();
+    assert!(s.undo() && s.undo());
+    assert_eq!(titles(&s), ["Vom Server"]);
+    let waits: Vec<_> = s.mailbox.event_changes.iter().map(|c| (c.event, c.kind, c.asked)).collect();
+    let here = s.mailbox.events.values().find(|e| e.title == "Vom Server").unwrap().id;
+    assert_eq!((waits, s.undo_said().len()), (vec![(here, mailcraft_model::remote::EventChangeKind::Update, true)], 0));
+    // The server took it: it is made there again, not lost here.
+    apply(&mut s, id, Some(listing()), vec![read(vec![], true, true, "t2")]);
+    apply(&mut s, id, Some(listing()), vec![read(vec![], true, true, "t3")]);
+    assert_eq!(titles(&s), ["Vom Server"]);
+    assert_eq!(creates(&mut s, id).len(), 1);
+}
+
+/// The same when the undo goes back to before there was this calendar server at all: that is said.
+#[test]
+fn a_deletion_that_went_to_a_server_an_undo_puts_away_is_said() {
+    let (mut s, id) = session();
+    let _kept = kept(&mut s);
+    s.run("calendar.new", &json!({"title": "Hier", "start": "2026-11-20T10:00", "end": "2026-11-20T11:00"})).unwrap();
+    s.run("account.davSet", &json!({"id": id, "username": "ada.other"})).unwrap();
+    apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"7\"", &event("a", 22, "Vom Server"))], true, true, "t1")]);
+    let e = s.mailbox.events.values().find(|e| e.title == "Vom Server").unwrap().id;
+    s.run("calendar.delete", &json!({"id": e})).unwrap();
+    assert_eq!(deletes(&mut s, id).len(), 1);
+    let (server, generation) = (server_of(&s, id), s.dav_generation.get(&id).copied().unwrap_or(0));
+    let lost = DavDownload { account: id, email: "ada@example.org".into(), server, generation, ..Default::default() };
+    s.run("sync.applyDav", &json!({"result": lost})).unwrap();
+    assert!(s.undo() && s.undo_said().is_empty());
+    assert!(s.undo());
+    assert_eq!((s.undo_said().len(), s.mailbox.event_changes.len()), (1, 0), "{:?}", s.undo_said());
+}
+
+/// A calendar a listing brought since stays when only the order of the homes is undone.
+#[test]
+fn a_calendar_listed_since_stays_when_the_order_of_the_homes_is_undone() {
+    let (mut s, id) = session();
+    let (a, b) = ("https://dav.example.org/cal/ada/", "https://dav.example.org/cal/team/");
+    // (With an event here already, so that the mailbox has its zone.)
+    s.run("calendar.new", &json!({"title": "Hier", "start": "2026-11-20T10:00", "end": "2026-11-20T11:00"})).unwrap();
+    s.run("account.davSet", &json!({"id": id, "calendarHomes": [a, b]})).unwrap();
+    s.run("account.davSet", &json!({"id": id, "calendarHomes": [b, a]})).unwrap();
+    apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"7\"", &event("a", 22, "Vom Server"))], true, true, "t1")]);
+    assert!(s.undo());
+    assert_eq!(titles(&s), ["Vom Server"]);
 }
 
 #[path = "dav_series_tests.rs"]

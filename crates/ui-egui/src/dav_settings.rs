@@ -493,9 +493,13 @@ fn say_lost(app: &mut MailApp, said: &serde_json::Value) {
     app.status(crate::i18n::fmt(&text, &[("titles", &titles)]));
 }
 
-/// What the preview does and doesn't do (#209).
-fn preview() -> &'static str {
-    tl!("Preview: calendars are read-only for now, and contacts aren't read yet.")
+/// What the preview does and doesn't do (#209), with changes going up (`writes`) or not.
+pub(crate) fn preview(writes: bool) -> &'static str {
+    if writes {
+        tl!("Preview: appointments can be changed here too where the server allows it, and contacts aren't read yet.")
+    } else {
+        tl!("Preview: calendars are read-only for now, and contacts aren't read yet.")
+    }
 }
 
 /// What iCloud wants for a password, when the server at `origin` is iCloud's, or, before there is
@@ -566,7 +570,7 @@ pub fn show(ctx: &egui::Context, d: &mut DavSettings, app: &mut MailApp, t: &Tok
     let (mut submit, mut close, mut stop, mut find, mut answer) = (false, false, false, false, None);
     let open = window(ctx, tl!("Calendars and Contacts"), 480.0, |ui| {
         ui.label(crate::i18n::fmt(tl!("Where the calendars and contacts of {account} are kept"), &[("account", &who)]));
-        hint(ui, t, preview());
+        hint(ui, t, preview(app.session.dav_writes_on()));
         let elsewhere = own_calendars_elsewhere(&account);
         if let Some(line) = elsewhere {
             hint(ui, t, line);
@@ -791,7 +795,7 @@ pub(crate) fn info_row(app: &mut MailApp, ui: &mut Ui, t: &Tokens, a: &Account) 
             let _ = app.run("ui.dialog", json!({"name": "davSettings", "id": a.id}));
         }
     });
-    for line in [Some(preview().to_string()), status].into_iter().flatten() {
+    for line in [Some(preview(app.session.dav_writes_on()).to_string()), status].into_iter().flatten() {
         ui.horizontal(|ui| {
             ui.add_space(36.0);
             ui.label(egui::RichText::new(line).font(regular(11.5)).color(t.text_dim));

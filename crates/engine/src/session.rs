@@ -4869,7 +4869,15 @@ impl Session {
             .and_then(|(_, mut counts)| Arc::make_mut(&mut counts).apply(&changes).then_some((after, counts)));
         self.undo_said = said;
         self.tell_events_again(&now, &u.touched);
-        crate::cmd::dav_sync::after_undo(&mut self.mailbox, &now);
+        let gone = crate::cmd::dav_sync::after_undo(&mut self.mailbox, &now);
+        if gone > 0 {
+            let line = self.interface_language.tn(
+                gone as u64,
+                "The deletion of {n} event had been sent to its calendar server before it was undone: if the server took it, the event is gone.",
+                "The deletions of {n} events had been sent to their calendar server before they were undone: those it took are gone.",
+            );
+            self.undo_said.push(mailcraft_i18n::fmt(line, &[("n", &gone.to_string())]));
+        }
         // (A read that is out was asked before this: what it brings is taken in, and asked again.)
         for (token, _) in self.dav_asked_from.values_mut().flat_map(|from| from.values_mut()) {
             token.push('\n');

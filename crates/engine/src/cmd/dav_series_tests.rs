@@ -263,6 +263,23 @@ fn a_series_by_a_rule_held_only_in_part_keeps_its_times_and_its_rule() {
     }
 }
 
+/// The document came to hold a rule read only in part while the series' new times wait: they are given up
+/// and told, not written over that rule.
+#[test]
+fn new_times_are_given_up_for_a_document_whose_rule_is_held_only_in_part_by_now() {
+    let (mut s, id, series, dir) = kept("in-part-by-now", &weekly());
+    let later = s.mailbox.event(series).unwrap().start.add_minutes(30).iso();
+    s.run("calendar.edit", &json!({"id": series, "start": later})).unwrap();
+    assert_eq!(updates(&mut s, id).len(), 1);
+    let doc = weekly().replace(RULE, "RRULE:FREQ=WEEKLY;INTERVAL=2;BYDAY=MO;WKST=SU");
+    let file = s.path.clone().unwrap();
+    assert!(crate::dav_raw::Store::open(&file, id).keep(&format!("{COLLECTION}s.ics"), "\"1\"", &doc, i64::MAX, &Default::default));
+    assert!(updates(&mut s, id).is_empty());
+    let said = apply(&mut s, id, None, vec![]);
+    assert_eq!((&said["kept"], s.mailbox.event_changes.len()), (&json!(["Jour fixe"]), 0));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// Days of its own, a rule that takes days away, or a second rule: not changed and not deleted, on no
 /// way there is.
 #[test]

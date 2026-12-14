@@ -12311,7 +12311,7 @@ msgid "New Mailbox"
 msgstr "Nov nabiralnik"
 
 #. command label, interface
-#: crates/engine/src/cmd/calendar.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/forms.rs
+#: crates/engine/src/cmd/calendar.rs crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs crates/ui-egui/src/forms.rs
 #, fuzzy
 msgid "New Meeting"
 msgstr "Novo srečanje"
@@ -15233,6 +15233,12 @@ msgstr "Datoteke predoglejte samo, ko zaupate pošiljatelju."
 #, fuzzy
 msgid "Preview lines in the message list"
 msgstr "Vrstice predogleda na seznamu sporočil"
+
+#. interface
+#: crates/ui-egui/src/dav_settings.rs
+#, fuzzy
+msgid "Preview: appointments can be changed here too where the server allows it, and contacts aren't read yet."
+msgstr "Predogled: sestanke lahko spreminjate tudi tukaj, kjer strežnik to dovoli; stiki se še ne berejo."
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
@@ -20958,6 +20964,16 @@ msgstr "Dan pred"
 msgid "The day of this meeting is not one the account's calendar can be asked about."
 msgstr "Dan tega srečanja ni tak, o katerem bi bilo mogoče vprašati koledar računa."
 
+#. what a command says
+#: crates/engine/src/session.rs
+#, fuzzy
+msgid "The deletion of {n} event had been sent to its calendar server before it was undone: if the server took it, the event is gone."
+msgid_plural "The deletions of {n} events had been sent to their calendar server before they were undone: those it took are gone."
+msgstr[0] "Izbris {n} dogodka je bil poslan koledarskemu strežniku, preden je bil razveljavljen: če ga je strežnik izvedel, dogodka ni več."
+msgstr[1] "Izbrisi {n} dogodkov so bili poslani koledarskemu strežniku, preden so bili razveljavljeni: tistih, ki jih je izbrisal, ni več."
+msgstr[2] "Izbrisi {n} dogodkov so bili poslani koledarskemu strežniku, preden so bili razveljavljeni: tistih, ki jih je izbrisal, ni več."
+msgstr[3] "Izbrisi {n} dogodkov so bili poslani koledarskemu strežniku, preden so bili razveljavljeni: tistih, ki jih je izbrisal, ni več."
+
 #. interface
 #: crates/ui-egui/src/report_problem.rs
 #, fuzzy
@@ -23119,7 +23135,7 @@ msgid "This build doesn't check for new versions."
 msgstr "Ta različica ne preverja novih različic."
 
 #. interface
-#: crates/ui-egui/src/calendar_view.rs
+#: crates/ui-egui/src/calendar_view.rs crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "This calendar can only be read: new items can't go to it"
 msgstr "Ta koledar je samo za branje: novih elementov vanj ni mogoče dodati"
@@ -33678,16 +33694,4 @@ msgstr "−Vrstice"
 #, fuzzy
 #~ msgid "Some messages couldn't be dragged out: those not downloaded whole, and any beyond the first 20. Save Message As takes those."
 #~ msgstr "Nekaterih sporočil ni bilo mogoče povleči iz okna: tistih, ki niso v celoti prenesena, in vseh po prvih 20. Shranite jih z ukazom Shrani sporočilo kot."
-
-#, fuzzy
-#~ msgid "A day of a series on a calendar server that was changed on its own can't be deleted from here yet: delete the whole series, or that day on the server."
-#~ msgstr "Dneva niza na strežniku koledarja, ki je bil spremenjen posebej, od tu še ni mogoče izbrisati: izbrišite celoten niz ali ta dan na strežniku."
-
-#, fuzzy
-#~ msgid "A series on a calendar server with a day changed on its own can't be changed from here yet: change it on the server."
-#~ msgstr "Niza na strežniku koledarja s posebej spremenjenim dnem od tu še ni mogoče spremeniti: spremenite ga na strežniku."
-
-#, fuzzy
-#~ msgid "This appointment's document from the calendar server isn't kept on this computer, so it can't be changed from here: change it on the server."
-#~ msgstr "Dokument tega sestanka s strežnika koledarja ni shranjen v tem računalniku, zato ga od tu ni mogoče spremeniti: spremenite ga na strežniku."
 
