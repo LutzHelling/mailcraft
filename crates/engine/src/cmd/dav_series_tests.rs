@@ -358,6 +358,8 @@ fn a_series_moved_to_another_day_takes_its_skipped_days_and_its_end_along() {
         assert_eq!(back.exceptions, [day("2026-11-11")], "{cmd}");
         assert_eq!(back.recurrence.unwrap().until, Some(day("2026-12-23")), "{cmd}");
     }
+    // It repeats on both days: it starts later, and the day it skips is the same.
+    assert_eq!(moved("to-its-other-day", "RRULE:FREQ=WEEKLY;BYDAY=MO,WE;COUNT=8", "calendar.move").exceptions, [day("2026-11-09")]);
     // Named weekdays: refused, as it would start on a day it doesn't repeat on.
     let (mut s, _, series, dir) = kept("off-its-days", &weekly());
     let before = s.mailbox.event(series).unwrap().clone();
@@ -472,11 +474,11 @@ fn a_series_moved_in_the_window_keeps_its_skipped_days_skipped() {
     for (n, rule) in ["RRULE:FREQ=WEEKLY;UNTIL=20261221T080000Z", "RRULE:FREQ=WEEKLY;BYDAY=MO;UNTIL=20261221T080000Z"].into_iter().enumerate() {
         let (mut s, id, series, dir) = kept(&format!("window-{n}"), &weekly().replace(RULE, rule));
         let start = s.mailbox.event(series).unwrap().start.add_days(2).iso();
-        let v = json!({"id": series, "start": start, "recurrence": {"freq": "weekly", "byDay": ["wed"], "until": "2026-12-23"}});
+        let v = json!({"id": series, "start": start, "recurrence": {"freq": "weekly", "byDay": ["wed"], "until": "2026-12-30"}});
         s.run("calendar.edit", &v).unwrap();
         let up = updates(&mut s, id);
         let back = read_back(&mut s, id, &up[0].body);
-        assert_eq!((back.exceptions, back.recurrence.unwrap().until), (vec![day("2026-11-11")], Some(day("2026-12-23"))), "{rule}");
+        assert_eq!((back.exceptions, back.recurrence.unwrap().until), (vec![day("2026-11-11")], Some(day("2026-12-30"))), "{rule}");
         let _ = std::fs::remove_dir_all(dir);
     }
 }
