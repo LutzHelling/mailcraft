@@ -164,10 +164,9 @@ fn the_host_side_refuses_what_is_not_built_and_asks_what_is() {
     assert!(s.run("sync.davRequest", &json!({"account": id})).is_ok());
     let changes = s.run("sync.davChanges", &json!({"account": id})).unwrap();
     assert_eq!(changes["writes"], json!([]));
-    for command in ["sync.applyDavUploaded"] {
-        let said = s.run(command, &json!({"account": id, "result": {}}));
-        assert!(matches!(said, Err(CmdError::Failed(_))), "{command}: {said:?}");
-    }
+    let command = "sync.applyDavUploaded";
+    let said = s.run(command, &json!({"account": id, "result": {}}));
+    assert!(matches!(said, Err(CmdError::Failed(_))), "{command}: {said:?}");
     // A download that isn't for an account here is refused.
     assert!(s.run("sync.applyDav", &json!({"result": {}})).is_err());
     // Junk of every shape is refused and changes nothing.

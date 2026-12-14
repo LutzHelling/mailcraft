@@ -26765,6 +26765,11 @@ msgstr "{others}, {last}"
 msgid "body contains {words}"
 msgstr "גוף ההודעה מכיל {words}"
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "both calendars and the complete server version of the series must be available to move it safely"
+msgstr ""
+
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs
 #, fuzzy
@@ -28888,6 +28893,11 @@ msgstr "השיחה מורחבת"
 msgid "the copy saved on the server before, not Encrypted, is being deleted there, and may stay among its deleted items for a while"
 msgstr "העותק שנשמר קודם בשרת, לא מוצפן, נמחק שם, ועשוי להישאר זמן מה בין הפריטים שנמחקו"
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the destination calendar is no longer configured"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/reading/images.rs
 #, fuzzy
@@ -29364,7 +29374,22 @@ msgstr "בארכיון המקוון יש שינויים שטרם הגיעו לש
 
 #. what a command says
 #: crates/engine/src/cmd/dav_sync.rs
+msgid "the original calendar is no longer configured"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
 msgid "the original calendar resource is unavailable; synchronize it again before editing"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the original calendar series is unavailable"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the original calendar series no longer has a safe source"
 msgstr ""
 
 #. what a command says
@@ -30476,6 +30501,11 @@ msgstr "לסדרה זו יש יותר מדי ימים מבוטלים"
 #, fuzzy
 msgid "this series has too many changed days"
 msgstr "לסדרה זו יש יותר מדי ימים שעברו שינוי"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "this server cannot move a calendar series safely"
+msgstr ""
 
 #. what a command says
 #: crates/model/src/signature.rs
