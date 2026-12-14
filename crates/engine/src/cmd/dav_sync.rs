@@ -144,7 +144,7 @@ fn changes(s: &mut Session, v: &Value) -> CmdResult {
                 let raw = if change.replaces.is_empty() || !change.base.as_deref().is_some_and(|before| before.recurrence.is_some()) {
                     mailcraft_ical::write_in(&[&event], &[], &mailcraft_ical::WriteOptions { method: String::new(), now: s.now() }, Some(s.zone()))
                 } else {
-                    series_move_resource(s, account, &collection, &change)?
+                    series_move_resource(s, account, &collection, change)?
                 };
                 writes.push(DavWrite {
                     kind: DavWriteKind::Create,

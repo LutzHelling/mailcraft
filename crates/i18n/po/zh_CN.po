@@ -12254,7 +12254,7 @@ msgid "Newest on top"
 msgstr "最新邮件置顶"
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/forms.rs crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Next"
 msgstr "下一步"
@@ -15038,7 +15038,7 @@ msgid "Preview lines in the message list"
 msgstr "邮件列表中的预览行数"
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/forms.rs crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Previous"
 msgstr "上一页"
@@ -26417,6 +26417,11 @@ msgstr "{others}、{last}"
 msgid "body contains {words}"
 msgstr "正文包含 {words}"
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "both calendars and the complete server version of the series must be available to move it safely"
+msgstr ""
+
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs
 #, fuzzy
@@ -28468,6 +28473,11 @@ msgstr "对话已打开"
 msgid "the copy saved on the server before, not Encrypted, is being deleted there, and may stay among its deleted items for a while"
 msgstr "此前保存在服务器上的未加密副本正在那里被删除，可能会在已删除项目中保留一段时间"
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the destination calendar is no longer configured"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/reading/images.rs
 #, fuzzy
@@ -28944,7 +28954,22 @@ msgstr "在线存档有尚未到达服务器的更改：请先发送/接收，�
 
 #. what a command says
 #: crates/engine/src/cmd/dav_sync.rs
+msgid "the original calendar is no longer configured"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
 msgid "the original calendar resource is unavailable; synchronize it again before editing"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the original calendar series is unavailable"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the original calendar series no longer has a safe source"
 msgstr ""
 
 #. what a command says
@@ -30032,6 +30057,11 @@ msgstr "此重复日程中取消的日期过多"
 #, fuzzy
 msgid "this series has too many changed days"
 msgstr "此重复日程中更改的日期过多"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "this server cannot move a calendar series safely"
+msgstr ""
 
 #. what a command says
 #: crates/model/src/signature.rs

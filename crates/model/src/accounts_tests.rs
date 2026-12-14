@@ -598,8 +598,8 @@ fn a_calendar_is_kept_whichever_server_keeps_it() {
         assert_eq!(alone_with(kind, |a| a.dav = calendar_server()), ["calendar"], "{kind:?}");
         assert!(alone_with(kind, |a| a.dav = contacts_server()).is_empty(), "{kind:?}: a contacts home has no calendar");
     }
-    // Settings a file gives an account that may have none are never used.
-    for kind in [AccountKind::Local, AccountKind::Microsoft, AccountKind::Zimbra, AccountKind::Unknown] {
+    // Settings a file gives an account that may have no CalDAV server are never used.
+    for kind in [AccountKind::Microsoft, AccountKind::Zimbra, AccountKind::Unknown] {
         assert!(alone_with(kind, |a| a.dav = calendar_server()).is_empty(), "{kind:?}");
     }
     // An account that signs in with Microsoft keeps it so, a calendar server or not.

@@ -382,10 +382,10 @@ impl MailApp {
         let applied = match self.session.run("sync.applyDav", &json!({"result": download})) {
             Ok(applied) => {
                 // (The engine says what it found too: an account that is full.)
-                if let Some(said) = applied.get("problem").and_then(|p| serde_json::from_value::<DavProblem>(p.clone()).ok()) {
-                    if said != DavProblem::None || problem == DavProblem::None {
-                        problem = said;
-                    }
+                if let Some(said) = applied.get("problem").and_then(|p| serde_json::from_value::<DavProblem>(p.clone()).ok())
+                    && (said != DavProblem::None || problem == DavProblem::None)
+                {
+                    problem = said;
                 }
                 applied
             }

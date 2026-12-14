@@ -1264,29 +1264,28 @@ fn r7_a_whole_listing_that_empties_a_collection_keeps_no_token_so_the_next_run_l
 /// included, and nothing of it goes to any server, nor points at one nothing reads (#2280 review).
 #[test]
 fn an_edit_that_drops_the_server_keeps_what_it_gave_as_the_mailboxs_own() {
-    for edit in [json!({"kind": "microsoft"})] {
-        let (mut s, id) = session();
-        apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"1\"", &event("a", 2, "A"))], true, true, "")]);
-        let event = s.mailbox.events.values().find(|e| e.title == "A").map(|e| e.id).unwrap();
-        s.mailbox.event_changes.push(mailcraft_model::remote::EventChange {
-            account: id,
-            event,
-            remote: format!("{COLLECTION}a.ics"),
-            ..Default::default()
-        });
-        s.dav_asked.insert(id, 1);
-        s.dav_seen.entry(id).or_default();
-        assert!(s.dav_listed.contains_key(&id), "{edit}");
-        let generation = s.dav_generation.get(&id).copied().unwrap_or(0);
-        let mut params = edit.clone();
-        params["id"] = json!(id);
-        s.run("account.edit", &params).unwrap();
-        assert!(s.mailbox.account(id).unwrap().dav.is_none(), "{edit}");
-        // What was known of the server goes as when its settings are turned off (#2419).
-        assert_ne!(s.dav_generation.get(&id).copied().unwrap_or(0), generation, "{edit}: a read under way is not taken in");
-        assert!(!s.dav_listed.contains_key(&id) && !s.dav_asked.contains_key(&id) && !s.dav_seen.contains_key(&id), "{edit}");
-        assert!(s.mailbox.event(event).is_some_and(|e| e.origin.is_local()), "{edit}: kept, as the mailbox's own");
-        assert!(!s.mailbox.calendars.iter().any(|c| c.origin.id == COLLECTION), "{edit}");
-        assert!(!s.mailbox.event_changes.iter().any(|c| c.event == event), "{edit}: nothing of it goes to a server");
-    }
+    let edit = json!({"kind": "microsoft"});
+    let (mut s, id) = session();
+    apply(&mut s, id, Some(listing()), vec![read(vec![change("a.ics", "\"1\"", &event("a", 2, "A"))], true, true, "")]);
+    let event = s.mailbox.events.values().find(|e| e.title == "A").map(|e| e.id).unwrap();
+    s.mailbox.event_changes.push(mailcraft_model::remote::EventChange {
+        account: id,
+        event,
+        remote: format!("{COLLECTION}a.ics"),
+        ..Default::default()
+    });
+    s.dav_asked.insert(id, 1);
+    s.dav_seen.entry(id).or_default();
+    assert!(s.dav_listed.contains_key(&id), "{edit}");
+    let generation = s.dav_generation.get(&id).copied().unwrap_or(0);
+    let mut params = edit.clone();
+    params["id"] = json!(id);
+    s.run("account.edit", &params).unwrap();
+    assert!(s.mailbox.account(id).unwrap().dav.is_none(), "{edit}");
+    // What was known of the server goes as when its settings are turned off (#2419).
+    assert_ne!(s.dav_generation.get(&id).copied().unwrap_or(0), generation, "{edit}: a read under way is not taken in");
+    assert!(!s.dav_listed.contains_key(&id) && !s.dav_asked.contains_key(&id) && !s.dav_seen.contains_key(&id), "{edit}");
+    assert!(s.mailbox.event(event).is_some_and(|e| e.origin.is_local()), "{edit}: kept, as the mailbox's own");
+    assert!(!s.mailbox.calendars.iter().any(|c| c.origin.id == COLLECTION), "{edit}");
+    assert!(!s.mailbox.event_changes.iter().any(|c| c.event == event), "{edit}: nothing of it goes to a server");
 }

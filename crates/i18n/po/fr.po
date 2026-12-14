@@ -11782,7 +11782,7 @@ msgid "Newest on top"
 msgstr "Plus récents en haut"
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/forms.rs crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Next"
 msgstr "Suivant"
@@ -14543,7 +14543,7 @@ msgid "Preview lines in the message list"
 msgstr "Lignes d'aperçu dans la liste des messages"
 
 #. android, interface
-#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
+#: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/forms.rs crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
 #, fuzzy
 msgid "Previous"
 msgstr "Précédent"
@@ -25828,6 +25828,11 @@ msgstr "{others}, {last}"
 msgid "body contains {words}"
 msgstr "le corps contient {words}"
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "both calendars and the complete server version of the series must be available to move it safely"
+msgstr ""
+
 #. what a command says, why a command can't run
 #: crates/engine/src/cmd/calendar.rs crates/engine/src/cmd/calendar/invitation.rs
 msgid "calendar"
@@ -27869,6 +27874,11 @@ msgstr "la conversation est développée"
 msgid "the copy saved on the server before, not Encrypted, is being deleted there, and may stay among its deleted items for a while"
 msgstr "la copie enregistrée auparavant sur le serveur, non chiffrée, y est en cours de suppression, et peut rester un moment parmi ses éléments supprimés"
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the destination calendar is no longer configured"
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/reading/images.rs
 #, fuzzy
@@ -28344,7 +28354,22 @@ msgstr "l'archive en ligne a des modifications qui n'ont pas encore atteint le s
 
 #. what a command says
 #: crates/engine/src/cmd/dav_sync.rs
+msgid "the original calendar is no longer configured"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
 msgid "the original calendar resource is unavailable; synchronize it again before editing"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the original calendar series is unavailable"
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "the original calendar series no longer has a safe source"
 msgstr ""
 
 #. what a command says
@@ -29426,6 +29451,11 @@ msgstr "cette série a trop de jours annulés"
 #, fuzzy
 msgid "this series has too many changed days"
 msgstr "cette série a trop de jours modifiés"
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "this server cannot move a calendar series safely"
+msgstr ""
 
 #. what a command says
 #: crates/model/src/signature.rs

@@ -124,6 +124,7 @@ fn conditions(etag: &str, last_modified: &str) -> String {
 }
 
 /// [`fetch`], with the reach and the limits said.
+#[cfg(test)]
 pub(crate) fn fetch_with(address: &str, etag: &str, last_modified: &str, reach: &Reach<'_>, limits: &Limits) -> Result<Fetched, Failure> {
     fetch_with_credentials_at(address, "", "", etag, last_modified, reach, limits)
 }
