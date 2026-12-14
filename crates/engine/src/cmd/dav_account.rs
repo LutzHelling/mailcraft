@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MIT OR Apache-2.0
 //! An account's calendar and contacts servers (CalDAV and CardDAV, #209, spec C4): the settings
 //! ([`DavServer`], `Account::dav`) and the commands that set and clear them, and the host's side of
-//! a synchronisation, which for now only refuses ([`super::dav_sync`]).
+//! a synchronisation ([`super::dav_sync`]).
 //!
 //! The engine asks nothing of any server. `account.davSet` checks the settings as text, as
 //! `account.edit` does an Exchange server's, and keeps them; nothing is sent until a host with
@@ -11,7 +11,8 @@
 //! origin's to another.
 //!
 //! A preview ([`Session::dav_enabled`]): on in the desktop app unless it is started with
-//! `MAILCRAFT_DAV=0`, off everywhere else. Calendars are only read ([`Session::dav_writes_on`]).
+//! `MAILCRAFT_DAV=0`, off everywhere else. Calendars are
+//! only read unless it is started with `MAILCRAFT_DAV=1` ([`Session::dav_writes_on`]).
 
 use mailcraft_model::{Account, DavServer};
 use serde_json::{Value, json};
@@ -22,10 +23,10 @@ use crate::{CmdError, CmdResult, CommandSpec, Session, p};
 pub fn specs() -> Vec<CommandSpec> {
     vec![
         CommandSpec::new("account.davSet", "Calendar and Contacts Server", "File › Info", set)
-            .params(r#"{"id": number (an account), "calendarHomes"?: [string] (the https:// addresses of its CalDAV homes, at most 8), "contactHomes"?: [string] (its CardDAV homes), "username"?: string (the name that signs in; empty: the account's address), "trusted"?: string (the SHA-256 fingerprint of the one certificate trusted for these servers besides the system's), "separatePassword"?: bool (the password for them is not the account's own)} — keeps where the account's calendars and contacts are. Checked as text only: https, no user name in an address, not Microsoft's or Google's; nothing is sent. The password is never a setting: it is held per origin, and never borrowed from another. Another home, user name or certificate is another server: what was kept of the old one (each collection's sync state) is forgotten. Answers {"id", "origins": number, "changedServer": bool, "lost": [title] (events whose change still waited for the old server)}"#)
+            .params(r#"{"id": number (an account), "calendarHomes"?: [string] (the https:// addresses of its CalDAV homes, at most 8), "contactHomes"?: [string] (its CardDAV homes), "username"?: string (the name that signs in; empty: the account's address), "trusted"?: string (the SHA-256 fingerprint of the one certificate trusted for these servers besides the system's), "separatePassword"?: bool (the password for them is not the account's own)} — keeps where the account's calendars and contacts are. Checked as text only: https, no user name in an address, not Microsoft's or Google's; nothing is sent. The password is never a setting: it is held per origin, and never borrowed from another. Another user name or certificate, or a home taken away, is another server: what was read from the old one is forgotten (of a home taken away, only what was in it). Can't be undone, and nothing before it can. Answers {"id", "origins": number, "changedServer": bool, "lost": [title] (events whose change still waited for what is forgotten)}"#)
             .when(switched_on),
         CommandSpec::new("account.davOff", "Stop Using Calendar and Contacts Server", "File › Info", off)
-            .params(r#"{"id": number (an account)} — forgets where the account's calendars and contacts server is and what was kept of its collections; nothing is sent and nothing is removed from the server. Answers {"id", "off": bool (the account had one), "lost": [title] (events whose change still waited for it)}"#),
+            .params(r#"{"id": number (an account)} — forgets where the account's calendars and contacts server is and what was kept of its collections; nothing is sent and nothing is removed from the server. Can't be undone, and nothing before it can. Answers {"id", "off": bool (the account had one), "lost": [title] (events whose change still waited for it)}"#),
     ]
 }
 
@@ -103,11 +104,14 @@ fn set(s: &mut Session, v: &Value) -> CmdResult {
     // Another server is another place: what the old one said of its collections is not the new
     // one's. (A change of the password flag alone is no other server.)
     let changed = before.as_ref().is_some_and(|was| was.is_another_server(&server));
-    let old_collections: Vec<String> =
-        if changed { before.iter().flat_map(|was| was.collections.iter().map(|c| c.href.clone())).collect() } else { Vec::new() };
-    if changed {
-        server.collections.clear();
+    let mut old_collections = before.as_ref().map(|was| was.left_by(&server)).unwrap_or_default();
+    if let Some(was) = &before {
+        let books = super::dav_contacts::books_here(&s.mailbox, id);
+        old_collections.extend(books.into_iter().filter(|href| was.leaves(&server, href, true)));
+        let calendars = super::dav_sync::calendars_here(&s.mailbox, id);
+        old_collections.extend(calendars.into_iter().filter(|href| was.leaves(&server, href, false)));
     }
+    server.collections.retain(|c| !old_collections.contains(&c.href));
     let origins = server.origins().len();
     s.mailbox.account_mut(id)?.dav = Some(server);
     let lost = if changed { super::dav_sync::forget_account(s, id, &old_collections) } else { Vec::new() };
@@ -117,12 +121,14 @@ fn set(s: &mut Session, v: &Value) -> CmdResult {
 
 fn off(s: &mut Session, v: &Value) -> CmdResult {
     let id = p::req_id(v, "id")?;
+    let books = super::dav_contacts::books_here(&s.mailbox, id);
+    let calendars = super::dav_sync::calendars_here(&s.mailbox, id);
     let account = s.mailbox.account_mut(id).map_err(|_| failed!("no account with id {id}", id))?;
     let old = account.dav.take();
     let had = old.is_some();
     let mut lost = Vec::new();
     if let Some(old) = old {
-        let collections: Vec<String> = old.collections.iter().map(|c| c.href.clone()).collect();
+        let collections: Vec<String> = old.collections.iter().map(|c| c.href.clone()).chain(books).chain(calendars).collect();
         lost = super::dav_sync::forget_account(s, id, &collections);
         s.dirty = true;
     }

@@ -40,7 +40,7 @@ use mailcraft_model::contact_sync::ContactField;
 use mailcraft_model::sync::RemoteFlags;
 use mailcraft_model::sync::{DraftState, MovingOut, ServerMessage, same_category};
 use mailcraft_model::{
-    AccountKind, Calendar, DavServer, Event, Folder, FolderKind, Id, Mailbox, Message, Pending, Queued, RETURNED_LISTINGS, category_key,
+    Account, AccountKind, Calendar, DavServer, Event, Folder, FolderKind, Id, Mailbox, Message, Pending, Queued, RETURNED_LISTINGS, category_key,
 };
 
 /// What a change did to the mail of the Microsoft accounts: the messages and folders it changed,
@@ -536,12 +536,26 @@ fn sent_copies_in_step(out: &mut Mailbox, now: &Mailbox) {
     out.sent_copies_unwanted = list;
 }
 
+/// What a JMAP account's server last said of itself is learnt, not done by the owner: an undo (or redo) to
+/// `out` keeps it as `now` has it, for an account at the same server (#1524: without it, the pictures
+/// of a server that fetches them would be downloaded past it). Under another address the server's "no" may
+/// be that address's alone, so only its "yes" is.
+fn servers_word_stays(out: &mut Mailbox, now: &Mailbox) {
+    for a in &mut out.accounts {
+        let at = |a: &Account| a.jmap.as_ref().map(|server| server.session.trim().to_string());
+        let Some(is) = now.account(a.id).filter(|is| at(is).is_some() && at(is) == at(a)) else { continue };
+        let same = is.email.trim().eq_ignore_ascii_case(a.email.trim());
+        a.encrypted_bodies = is.encrypted_bodies || (a.encrypted_bodies && !same);
+    }
+}
+
 /// `target`, the mailbox an undo (or redo) goes back to, with the Microsoft accounts' mail kept in
 /// step with `now`; `touched` is what the change being undone did. Answers the mailbox and what
 /// couldn't be undone, in words.
 pub(crate) fn keep_in_step(mut out: Mailbox, touched: &Touched, now: &Mailbox, lang: mailcraft_i18n::Lang) -> (Mailbox, Vec<String>) {
     // Ids are never given out twice, whatever the undo brings back.
     out.ids_after(now);
+    servers_word_stays(&mut out, now);
     // The certificates Digital signatures brought are what was learnt, not what the owner did
     // (#30): an undo leaves them, and puts back only the keys the change imported, removed or
     // changed, never taking a revocation away or marking a key Verified.
@@ -566,6 +580,7 @@ pub(crate) fn keep_in_step(mut out: Mailbox, touched: &Touched, now: &Mailbox, l
     }
     out.gone_with_folders = parked;
     returned(&mut out, now);
+    dav_books_stay(&mut out, now);
     dav_stay(&mut out, touched, now);
     events_stay(&mut out, touched, now);
     subscribed_stay(&mut out, now);
@@ -880,7 +895,10 @@ fn events_stay(out: &mut Mailbox, touched: &Touched, now: &Mailbox) {
 /// brought into the others. Not one the change itself made or took away, nor one of an account that
 /// `out` has not or has under other settings, nor one `out` has no room for.
 fn dav_staying<'a>(out: &Mailbox, touched: &Touched, now: &'a Mailbox) -> Vec<&'a Calendar> {
-    let email = |mb: &Mailbox, id: Id| mb.account(id).map(|a| a.email.trim().to_lowercase());
+    let same = |id: Id| {
+        let (Some(was), Some(is)) = (out.account(id), now.account(id)) else { return false };
+        was.dav.as_ref().zip(is.dav.as_ref()).is_some_and(|(a, b)| !a.is_another_place(&was.email, b, &is.email))
+    };
     let of = |c: &Calendar| (c.origin.account, c.origin.id.clone());
     let have: HashSet<(Id, String)> = out.calendars.iter().map(of).collect();
     let since = |c: &&Calendar| {
@@ -888,33 +906,53 @@ fn dav_staying<'a>(out: &Mailbox, touched: &Touched, now: &'a Mailbox) -> Vec<&'
             && !touched.changed_calendars.contains(&c.id)
             && out.calendar(c.id).is_none()
             && !have.contains(&of(c))
-            && email(out, c.origin.account) == email(now, c.origin.account)
-            && crate::cmd::dav_sync::same_calendar_server(out, now, c.origin.account)
+            && same(c.origin.account)
     };
     let room = crate::cmd::dav_sync::MAX_CALENDARS.saturating_sub(out.calendars.len());
     now.calendars.iter().filter(since).take(room).collect()
 }
 
 /// Puts [`dav_staying`] into `out`, each with what its server's changes go on from; by another
-/// clock than the events' ([`events_stay`]) it comes without them, to be read from the start.
+/// clock than the events' ([`events_stay`]) it comes without them, to be read from the start. After
+/// [`dav_books_stay`], so that a book gone since takes no room; nor does a calendar its server no longer
+/// lists, whose place it has when there is no other.
 fn dav_stay(out: &mut Mailbox, touched: &Touched, now: &Mailbox) {
     for calendar in dav_staying(out, touched, now) {
-        let state = now.account(calendar.origin.account).and_then(|a| a.dav.as_ref());
-        let Some(mut state) = state.and_then(|d| d.collections.iter().find(|c| !c.contacts && c.href == calendar.origin.id)).cloned() else {
-            continue;
-        };
+        let Some(listed) = now.account(calendar.origin.account).and_then(|a| a.dav.as_ref()).map(|d| &d.collections) else { continue };
+        let Some(mut state) = listed.iter().find(|c| !c.contacts && c.href == calendar.origin.id).cloned() else { continue };
         if out.zone != now.zone {
             state.sync_token.clear();
             state.ctag.clear();
         }
         let Some(server) = out.account_mut(calendar.origin.account).ok().and_then(|a| a.dav.as_mut()) else { continue };
-        let room = server.collections.len() < DavServer::MAX_COLLECTIONS;
-        match server.collections.iter_mut().find(|c| c.href == state.href) {
-            Some(have) => *have = state,
-            None if room => server.collections.push(state),
-            None => continue,
+        if let Some(have) = server.collections.iter_mut().find(|c| c.href == state.href) {
+            *have = state;
+        } else {
+            if server.collections.len() >= DavServer::MAX_COLLECTIONS {
+                let Some(gone) = server.collections.iter().position(|c| !listed.iter().any(|now| now.href == c.href)) else { continue };
+                server.collections.remove(gone);
+            }
+            server.collections.push(state);
         }
         out.calendars.push(calendar.clone());
+    }
+}
+
+/// The address books of a contacts server (#209) stay as they are through an undo (or redo), as
+/// their contacts folders do ([`crate::cmd::contacts_remote::after_undo`]): one listed since is
+/// read on, and what was read isn't read again. Not those of an account under other settings.
+fn dav_books_stay(out: &mut Mailbox, now: &Mailbox) {
+    for account in &now.accounts {
+        let Some(dav) = account.dav.as_ref() else { continue };
+        let Ok(back) = out.account_mut(account.id) else { continue };
+        let Some(was) = back.dav.as_mut().filter(|was| !was.is_another_place(&back.email, dav, &account.email)) else { continue };
+        // (All of them, as their folders all stay. Of the calendars, those the server still has come
+        // first: what is here now fits, so one that is over the cap is one it no longer lists.)
+        let books: Vec<_> = dav.collections.iter().filter(|c| c.contacts).cloned().collect();
+        was.collections.retain(|c| !c.contacts);
+        was.collections.sort_by_key(|c| !dav.collections.iter().any(|now| !now.contacts && now.href == c.href));
+        was.collections.truncate(DavServer::MAX_COLLECTIONS.saturating_sub(books.len()));
+        was.collections.extend(books);
     }
 }
 
@@ -1799,7 +1837,8 @@ fn fields(t: &Message, a: &Message, c: &Arc<Message>, now: &Mailbox, g: &BTreeSe
             }
         }
     }
-    back!(subject, from, reply_to, to, cc, bcc, date, attachments, in_reply_to, references);
+    // (With its parts, whether they are its own, #1520.)
+    back!(subject, from, reply_to, to, cc, bcc, date, attachments, parts_sealed, sealed_listing, in_reply_to, references);
     // The body goes back as one with where it is kept and what the sender hid (#688): a body only
     // brought in from disk while the change ran differs from the one there before, which named
     // its text on disk; put back without that name, it would be no text at all.

@@ -1,6 +1,6 @@
 # Threat model
 
-> **Last reviewed:** 2026-10-15 · **Last updated:** 2026-12-09 · **Change:** minor · **Target:** Microsoft Outlook (Microsoft 365)
+> **Last reviewed:** 2026-10-15 · **Last updated:** 2026-12-13 · **Change:** patch · **Target:** Microsoft Outlook (Microsoft 365)
 
 What MailCraft protects, from whom, and how, with the code that does it. Rules for working in the
 code are in [`CLAUDE.md`](../CLAUDE.md) and [`AGENTS.md`](../AGENTS.md); how to report a
@@ -368,7 +368,7 @@ Writes any bytes into a message: crafted MIME, HTML, headers, attachments, pictu
 Gets the request for a picture the owner asked for.
 
 - `mailcraft_net::pictures::fetch` (`crates/net/src/pictures.rs`) is the only way a picture is
-  fetched. It sends the address and nothing else: no cookies, no referrer, no credentials.
+  fetched by MailCraft itself. It sends the address and nothing else: no cookies, no referrer, no credentials.
 - **No pivot into the owner's network:** public hosts only. Loopback, private, link-local,
   unique-local and similar addresses are refused, checked on every redirect and against the
   addresses actually connected to (DNS rebinding).
@@ -377,6 +377,13 @@ Gets the request for a picture the owner asked for.
   reader above.
 - The picture cache (`apps/mailcraft/src/picture_cache.rs`) names files by hashes and never writes
   the address; it is capped and read back through the same checks as a download.
+- In a JMAP account whose server stores every message encrypted and offers to fetch pictures, that
+  server is asked instead (`crates/jmap/src/pictures.rs`, #1524) and the picture host never sees the owner. The
+  credential goes to the session's own origin alone, no redirect is followed, and no failure falls back to a
+  direct download. One refusal of the credential stops them all, so a message with many pictures
+  can't lock the account. A server that passes on what the picture's host answered gives that host, which the
+  sender chose, no more than a hold on that account's pictures: only a refusal of the session itself signs the
+  account out.
 
 ### A reaction sent by one click
 
@@ -817,7 +824,7 @@ the file that holds it.
 **Trust boundaries.** Everything from outside is hostile and checked where it crosses in:
 messages and attachments (`crates/mime`, `crates/html`, `crates/ical`, `crates/vcard`,
 `crates/charset`); mail servers and Microsoft Graph (`crates/proto`, `crates/net`); the web, for
-pictures the owner asked for (`mailcraft_net::pictures::fetch`, the only way out); mailbox and
+pictures the owner asked for (`mailcraft_net::pictures::fetch`, the only way out but for the account's own server, `crates/jmap/src/pictures.rs`); mailbox and
 settings files (`crates/engine/src/store.rs`); commands from the control channel and MCP
 (`crates/engine`, the agent gate in `docs/mcp.md`).
 
@@ -886,6 +893,7 @@ settings files (`crates/engine/src/store.rs`); commands from the control channel
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-13 | patch | #1524: a malicious picture host: pictures asked of the account's own server, and what stops them |
 | 2026-12-09 | minor | #2606: release signing: no tag starts a build; a release run is started by hand on `main` by someone on the allow-list, every signing job runs the same gate and waits for a required reviewer of the `release` environment (the boundary, enforced by GitHub), which accepts `main` only; only an admin publishes, immutable releases; the draft has no tag and the run's artifacts are kept a day at most |
 | 2026-11-23 | patch | What an agent, search, the word index, rules, a message list, a to-do and a meeting made from a message read is the text the reading pane shows in every look its `@media` gives it, one decision for all (phones too), never a text part beside HTML that the pane doesn't show; a body kept on disk is read first or reads as nothing; `cargo xtask text-part` lists the code that reads a text part as it is; a picture's alt text is read only as its stand-in shows it; a PGP or S/MIME signature of a part beside others counts only when the pane shows what was signed; text over a message's own picture is edged so that the picture can't hide it; a soft hyphen or zero-width space doesn't split a word for search; every list a search builds (phones, agents, the command line, the row after a Delete too) reads a bounded amount of HTML, newest first, keeps what it read for the next one and counts what it didn't get to, bodies on disk included; the snippets of `mail.list` are read within a bounded amount; the rules read arriving mail within a bounded amount each second, and a message that may not fit has all its rules wait, unrun, in the file, to run in order in a later second, with or without a server answer; a signature part without its message's bytes is said to be one only when the pane shows all of the message's words |
 | 2026-11-22 | patch | The quote of a reply or forward follows the reading pane's own reading of where hidden content starts and ends, whatever it is nested in, at the width and in the theme of the pane or window it was read in, as the other places that read it for one not read there, else only what every look shows |

@@ -1,6 +1,6 @@
 # File formats and protocols
 
-> **Last reviewed:** 2026-10-20 · **Last updated:** 2026-12-07 · **Change:** minor · **Target:** Microsoft Outlook (Microsoft 365, classic desktop)
+> **Last reviewed:** 2026-10-20 · **Last updated:** 2026-12-12 · **Change:** patch · **Target:** Microsoft Outlook (Microsoft 365, classic desktop)
 
 What MailCraft reads, writes and speaks, and how far each goes. Everything is implemented from the
 public specifications; every reader is fed arbitrary bytes by property tests and must never panic.
@@ -46,7 +46,7 @@ only after the complete temporary file has been flushed.
 | **TLS** | rustls, certificates checked by the operating system's verifier (#501) | Certificate and host name verified; on Windows and macOS a missing intermediate is fetched by the system, on Linux and FreeBSD the system's certificate store is used; unencrypted connections refused except to loopback; a missing STARTTLS offer is an error |
 | POP3 | not yet, tracked in [#437](https://github.com/UCSLabs/mailcraft/issues/437) | An account is IMAP or, for Microsoft, Graph; Add Account says so for a POP port or host name (#402) |
 | **JMAP** (RFC 8620, 8621) | two-way | In the desktop app, over HTTPS, and in the browser build, over `fetch` ([#1014](https://github.com/UCSLabs/mailcraft/issues/1014)): the mailboxes, the newest messages of each with their marks (read, flagged, answered, forwarded) and messages fetched whole; changes up with `Email/set` (the four marks as keywords, moves between the server's mailboxes, deletes; [#1074](https://github.com/UCSLabs/mailcraft/issues/1074)); mail sent through the server (an upload, then `Email/import` and `EmailSubmission/set` in one request, the Bcc recipients in the envelope only); contacts both ways where the server offers JMAP for Contacts (RFC 9610); the changes of folders don't go up yet ([jmap.md](jmap.md), [#226](https://github.com/UCSLabs/mailcraft/issues/226)) |
-| Exchange Web Services, MAPI, CalDAV, CardDAV | partly | Gap #5. Exchange Web Services is there for an organisation's own Exchange server, for mail only (#252, [exchange-servers.md](exchange-servers.md)); calendars on a CalDAV server are read in the desktop app, as a read-only preview (#209); CardDAV and MAPI are not |
+| Exchange Web Services, MAPI, CalDAV, CardDAV | partly | Gap #5. Exchange Web Services is there for an organisation's own Exchange server, for mail only (#252, [exchange-servers.md](exchange-servers.md)); calendars on a CalDAV server, and an IMAP account's contacts on a CardDAV one, are read in the desktop app, as a read-only preview (#209); MAPI is not |
 
 In daily use on one Microsoft 365 mailbox through Graph; otherwise tested against in-process fake
 IMAP and SMTP servers, a Graph stand-in and a JMAP stand-in, not yet against other real servers (gap #1).
@@ -55,6 +55,8 @@ IMAP and SMTP servers, a Graph stand-in and a JMAP stand-in, not yet against oth
 
 | Date | Change | Summary |
 |---|---|---|
+| 2026-12-12 | patch | #209: calendars on a CalDAV server are read in the desktop app, as a read-only preview; CardDAV and MAPI still no |
+| 2026-12-12 | patch | #209: an IMAP account's contacts on a CardDAV server are read too, in the same preview |
 | 2026-12-07 | minor | #2424: `.mailcraft` in format 5 (a message's Encrypt, Sign and kept-here state); format 4 still read and written anew with the old file kept, which goes back by being renamed to the mailbox file's own name |
 | 2026-12-05 | minor | #775: the default account the owner chose (`defaultAccountId`), and what an older build does with it |
 | 2026-12-03 | patch | #454 part 4: a folder tree of mbox files keeps two folders side by side whose names are one once tidied as two, the second `name (2)` |
