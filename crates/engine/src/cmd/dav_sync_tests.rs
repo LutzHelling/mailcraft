@@ -3389,5 +3389,74 @@ fn an_answer_under_the_settings_before_is_made_up_for_by_the_next_run() {
     assert!(s.mailbox.event_changes.is_empty() && updates(&mut s, id).is_empty());
 }
 
+/// What the server failed to take (a 5xx) waits before it goes again, longer after each failure,
+/// as a change for Microsoft's calendars does: 30 seconds, then a minute. A run that stopped short
+/// (offline, a refused password) holds nothing back by itself: the account waits as a whole.
+#[test]
+fn a_change_the_server_failed_to_take_waits_longer_after_each_failure() {
+    use mailcraft_model::{DavDeleted, DavGone, DavProblem, DavPut, DavPutOver, DavUpdated};
+    let gone_href = format!("{COLLECTION}a.ics");
+    let failed = |s: &mut Session, id: Id, kind: &str, name: &str, event: Id, problem: DavProblem| {
+        let server = server_of(s, id);
+        let generation = s.dav_generation.get(&id).copied().unwrap_or(0);
+        let mut download = DavDownload { account: id, email: "ada@example.org".into(), server, generation, problem, ..Default::default() };
+        match kind {
+            "create" => download.created = vec![answer(event, name, DavPut::NotNow)],
+            "delete" => download.deleted = vec![DavDeleted { href: gone_href.clone(), outcome: DavGone::NotNow }],
+            _ => download.updated = vec![DavUpdated { href: gone_href.clone(), outcome: DavPutOver::NotNow }],
+        }
+        s.run("sync.applyDav", &json!({"result": download})).unwrap();
+    };
+    for kind in ["create", "delete", "update"] {
+        let (mut s, id, event, dir) = match kind {
+            "create" => {
+                let (s, id, _, event) = made();
+                (s, id, event, None)
+            }
+            "delete" => {
+                let (mut s, id, e, _kept) = theirs();
+                s.run("calendar.delete", &json!({"id": e})).unwrap();
+                (s, id, e, None)
+            }
+            _ => {
+                let (mut s, id, e, dir) = theirs_kept("failed");
+                s.run("calendar.edit", &json!({"id": e, "title": "Meins"})).unwrap();
+                (s, id, e, Some(dir))
+            }
+        };
+        let waiting = |s: &mut Session| match kind {
+            "create" => creates(s, id).len(),
+            "delete" => deletes(s, id).len(),
+            _ => updates(s, id).len(),
+        };
+        let start = 1_793_000_000;
+        s.clock.now = Some(start);
+        let name = creates(&mut s, id).first().map(|c| c.name.clone()).unwrap_or_default();
+        assert_eq!(waiting(&mut s), 1, "{kind}");
+        // (Stopped short: tried again at the next run.)
+        failed(&mut s, id, kind, &name, event, DavProblem::Unreachable);
+        assert_eq!(waiting(&mut s), 1, "{kind}: a run that stopped short holds nothing back");
+        failed(&mut s, id, kind, &name, event, DavProblem::ServerErrors);
+        assert_eq!(waiting(&mut s), 0, "{kind}: it waits after the server failed");
+        s.clock.now = Some(start + 30);
+        assert_eq!(waiting(&mut s), 1, "{kind}: and goes again after 30 seconds");
+        failed(&mut s, id, kind, &name, event, DavProblem::ServerErrors);
+        s.clock.now = Some(start + 30 + 59);
+        assert_eq!(waiting(&mut s), 0, "{kind}: the second time, a minute");
+        s.clock.now = Some(start + 30 + 60);
+        assert_eq!(waiting(&mut s), 1, "{kind}");
+        // (Changed again meanwhile: something new to say doesn't wait out what the last try earned.)
+        if kind == "update" {
+            failed(&mut s, id, kind, &name, event, DavProblem::ServerErrors);
+            assert_eq!(waiting(&mut s), 0);
+            s.run("calendar.edit", &json!({"id": event, "title": "Meins, neu"})).unwrap();
+            assert_eq!(waiting(&mut s), 1, "a new change goes at once");
+        }
+        if let Some(dir) = dir {
+            let _ = std::fs::remove_dir_all(dir);
+        }
+    }
+}
+
 #[path = "dav_series_tests.rs"]
 mod series;

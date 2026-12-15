@@ -651,6 +651,30 @@ fn settle_update(s: &mut Session, account: Id, id: Id, theirs: &Event, offset_at
     true
 }
 
+/// What the server failed to take (a 5xx, [`DavProblem::ServerErrors`]) waits before it goes
+/// again, longer after each failure, as a change for Microsoft's calendars does. Not after a run
+/// that stopped short (offline, a refused password): the account as a whole waits for that.
+fn held_back(s: &mut Session, account: Id, download: &DavDownload) -> bool {
+    if download.problem != DavProblem::ServerErrors {
+        return false;
+    }
+    let now = s.now();
+    let asked = Some(u32::try_from(download.wait).unwrap_or(u32::MAX));
+    let failed = |c: &EventChange| match c.kind {
+        EventChangeKind::Create => download.created.iter().any(|a| a.outcome == DavPut::NotNow && a.event == c.event),
+        EventChangeKind::Update => download.updated.iter().any(|a| a.outcome == DavPutOver::NotNow && a.href == c.remote),
+        EventChangeKind::Delete => download.deleted.iter().any(|a| a.outcome == DavGone::NotNow && a.href == c.remote),
+        _ => false,
+    };
+    let mut changed = false;
+    for c in s.mailbox.event_changes.iter_mut().filter(|c| c.account == account && failed(c)) {
+        c.failures = c.failures.saturating_add(1);
+        c.retry_at = now.saturating_add(super::remote::wait_after(c.failures, asked));
+        changed = true;
+    }
+    changed
+}
+
 /// The server says the resource of the event `id` is gone: a change waiting to go up for it never
 /// can, so it is given up and the owner told; unless it was deleted from here, the answer lost, and
 /// the owner undid that ([`anew`]). Whether nothing else waits for the event, and it goes here too.
@@ -1388,6 +1412,7 @@ fn take_in(s: &mut Session, download: &DavDownload) -> Result<Took, CmdError> {
     changed |= take_created(s, account, &shut, &offset_at, &mut took);
     changed |= take_deleted(s, account, &download.deleted, &mut took);
     changed |= take_updated(s, account, &download.updated, &offset_at, &mut took);
+    changed |= held_back(s, account, download);
     changed |= without_document(s, account, &server, file.as_deref(), &mut took);
     // (Counted once: each read adds to it. What waits to be sent is looked at once, too. Not what
     // the account has from another server, Microsoft's say.)

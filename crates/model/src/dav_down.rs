@@ -136,7 +136,8 @@ pub enum DavPutOver {
     Conflict,
     /// It won't take it (403 and the like): the server's stays, and is read again.
     Refused,
-    /// Not now: asked again at the next run.
+    /// Not now: asked again at the next run, or after a wait when the server failed
+    /// ([`DavProblem::ServerErrors`]).
     #[default]
     NotNow,
 }
@@ -181,7 +182,8 @@ pub enum DavGone {
     Changed,
     /// It won't delete it (403 and the like): it stays, and is read again.
     Refused,
-    /// Not now: asked again at the next run.
+    /// Not now: asked again at the next run, or after a wait when the server failed
+    /// ([`DavProblem::ServerErrors`]).
     #[default]
     NotNow,
 }
@@ -227,7 +229,8 @@ pub enum DavPut {
     Exists,
     /// It won't take it (403, 409, 413, 507 and the like): asking again won't help.
     Refused,
-    /// Not now (no answer, a server error, the run's limits): it is asked again.
+    /// Not now (no answer, a server error, the run's limits): it is asked again, after a wait
+    /// when the server failed ([`DavProblem::ServerErrors`]).
     #[default]
     NotNow,
 }
