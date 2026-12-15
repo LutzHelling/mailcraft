@@ -1501,6 +1501,32 @@ fn documents_by_etag(s: &mut Session, account: Id, took: &mut Took) -> bool {
     true
 }
 
+/// What waits to go to `href`, a calendar the server no longer lists and the settings have no
+/// place for (an undo brought it back over the cap): no request names it, so it never would. It
+/// is given up and the owner told, as when the server says a resource is gone; an event made here
+/// is kept on this computer, as one the server refuses.
+fn no_state_gone(s: &mut Session, account: Id, href: &str, took: &mut Took) {
+    let ids: HashSet<Id> = s.mailbox.calendars.iter().filter(|c| c.origin.account == account && c.origin.id == href).map(|c| c.id).collect();
+    let all = std::mem::take(&mut s.mailbox.event_changes);
+    let mailbox = &s.mailbox;
+    let of_it =
+        |c: &EventChange| c.account == account && (within(href, &c.remote) || mailbox.event(c.event).is_some_and(|e| ids.contains(&e.calendar)));
+    let (ended, left): (Vec<EventChange>, Vec<EventChange>) = all.into_iter().partition(of_it);
+    s.mailbox.event_changes = left;
+    for c in ended {
+        took.told = true;
+        let title = c.base.as_deref().map(|b| b.title.clone()).or_else(|| s.mailbox.event(c.event).map(|e| e.title.clone())).unwrap_or_default();
+        if c.kind == EventChangeKind::Create {
+            if super::remote::keep_on_this_computer(&mut s.mailbox, c.event) {
+                took.refused.push(title);
+            }
+        } else {
+            took.kept.push(title);
+        }
+        s.dav_sent.remove(&c.event);
+    }
+}
+
 /// The calendars the homes list: each is one here, read-only unless the server lets the account
 /// write to it ([`super::remote::dav_addable`]). Whether anything changed. A
 /// calendar the server no longer lists goes only when the listing is whole: it said it went to
@@ -1534,14 +1560,12 @@ fn take_listing(
         // (Also a calendar that an undo brought back without its state, for which there was no room.
         // Only one at an address under the homes' servers: no other server names its calendars so.)
         let here = s.mailbox.calendars.iter().filter(|c| c.origin.account == account && !c.is_subscribed() && ok_collection(&c.origin.id));
-        let gone: HashSet<String> = states
-            .filter(|c| !c.contacts)
-            .map(|c| &c.href)
-            .chain(here.map(|c| &c.origin.id))
-            .filter(|href| !keep.contains(href.as_str()))
-            .cloned()
-            .collect();
+        let states: HashSet<String> = states.filter(|c| !c.contacts).map(|c| c.href.clone()).collect();
+        let gone: HashSet<String> = states.iter().chain(here.map(|c| &c.origin.id)).filter(|href| !keep.contains(href.as_str())).cloned().collect();
         for href in gone {
+            if !states.contains(&href) {
+                no_state_gone(s, account, &href, took);
+            }
             // (What waits for a read to show what the server has of it waits in vain, and what was
             // to be deleted is gone.)
             let mut kept = Vec::new();
