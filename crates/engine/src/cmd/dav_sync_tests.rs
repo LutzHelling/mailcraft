@@ -3445,6 +3445,12 @@ fn a_change_the_server_failed_to_take_waits_longer_after_each_failure() {
         assert_eq!(waiting(&mut s), 0, "{kind}: the second time, a minute");
         s.clock.now = Some(start + 30 + 60);
         assert_eq!(waiting(&mut s), 1, "{kind}");
+        // (Changed while the request was on its way: what failed was the old one.)
+        if kind != "delete" {
+            s.run("calendar.edit", &json!({"id": event, "title": "Unterwegs"})).unwrap();
+            failed(&mut s, id, kind, &name, event, DavProblem::ServerErrors);
+            assert_eq!(waiting(&mut s), 1, "{kind}: a change made since it was sent goes at once");
+        }
         // (Changed again meanwhile: something new to say doesn't wait out what the last try earned.)
         if kind == "update" {
             failed(&mut s, id, kind, &name, event, DavProblem::ServerErrors);

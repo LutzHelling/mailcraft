@@ -434,6 +434,17 @@ fn a_change_waiting_in_a_calendar_back_over_the_cap_is_given_up_with_the_next_li
     let remote = format!("{SECOND}t.ics");
     s.mailbox.event_changes.push(EventChange { account: id, kind: EventChangeKind::Update, event: trip, remote, base, ..Default::default() });
     s.mailbox.event_changes.push(EventChange { account: id, event: packing, token: "p".into(), ..Default::default() });
+    // (A deletion goes silently.)
+    let dinner = Event { calendar: back, title: "Dinner".into(), origin: origin(&format!("{SECOND}d.ics"), "\"2\""), ..Default::default() };
+    let remote = dinner.origin.id.clone();
+    s.mailbox.event_changes.push(EventChange {
+        account: id,
+        kind: EventChangeKind::Delete,
+        event: 4242,
+        remote,
+        base: Some(Box::new(dinner)),
+        ..Default::default()
+    });
     let asked = s.run("sync.davRequest", &json!({"account": id})).unwrap();
     assert!(asked.to_string().find(SECOND).is_none(), "the request has no room for it: {asked}");
 

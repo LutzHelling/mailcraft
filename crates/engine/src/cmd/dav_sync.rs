@@ -666,8 +666,11 @@ fn held_back(s: &mut Session, account: Id, download: &DavDownload) -> bool {
         EventChangeKind::Delete => download.deleted.iter().any(|a| a.outcome == DavGone::NotNow && a.href == c.remote),
         _ => false,
     };
+    // (One changed here since it was sent goes at once: it doesn't wait out what the last try earned.)
+    let edited: HashSet<Id> =
+        s.dav_sent.iter().filter(|(id, sent)| s.mailbox.event(**id).is_some_and(|now| now != *sent)).map(|(id, _)| *id).collect();
     let mut changed = false;
-    for c in s.mailbox.event_changes.iter_mut().filter(|c| c.account == account && failed(c)) {
+    for c in s.mailbox.event_changes.iter_mut().filter(|c| c.account == account && failed(c) && !edited.contains(&c.event)) {
         c.failures = c.failures.saturating_add(1);
         c.retry_at = now.saturating_add(super::remote::wait_after(c.failures, asked));
         changed = true;
@@ -1541,11 +1544,12 @@ fn no_state_gone(s: &mut Session, account: Id, href: &str, took: &mut Took) {
     for c in ended {
         took.told = true;
         let title = c.base.as_deref().map(|b| b.title.clone()).or_else(|| s.mailbox.event(c.event).map(|e| e.title.clone())).unwrap_or_default();
+        // (A deletion goes silently, as when its calendar goes with a whole listing.)
         if c.kind == EventChangeKind::Create {
             if super::remote::keep_on_this_computer(&mut s.mailbox, c.event) {
                 took.refused.push(title);
             }
-        } else {
+        } else if c.kind == EventChangeKind::Update {
             took.kept.push(title);
         }
         s.dav_sent.remove(&c.event);
