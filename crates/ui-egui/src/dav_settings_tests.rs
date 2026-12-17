@@ -7,7 +7,7 @@ use mailcraft_engine::Session;
 use mailcraft_model::{DavProblem, Id};
 use serde_json::json;
 
-use crate::dav_settings::{DavSettings, own_calendars_elsewhere, preview, status};
+use crate::dav_settings::{DavSettings, own_calendars_elsewhere, preview, say_lost, status};
 use crate::{MailApp, Services};
 
 const NOW: i64 = 1_791_993_600;
@@ -1171,6 +1171,20 @@ fn changes_lost_with_the_server_before_are_named() {
     let (mut a, id) = waiting(1);
     assert!(DavSettings::open(&a, id).unwrap().stop(&mut a));
     assert!(a.status_msg.clone().is_some_and(|(said, _)| said.contains("lost") && said.contains("Termin 1")));
+}
+
+/// Events lost with the server and what became of contact changes are said in one line: the
+/// status bar holds one, and neither takes the other's place.
+#[test]
+fn lost_events_and_contact_messages_share_the_status_line() {
+    let (mut a, _) = app();
+    say_lost(&mut a, &json!({"lost": ["Termin"], "messages": ["Contacts kept on this computer: 1."]}));
+    let said = a.status_msg.clone().map(|(text, _)| text).unwrap_or_default();
+    assert!(said.contains("\"Termin\"") && said.ends_with("Contacts kept on this computer: 1."), "{said}");
+    // (Without lost events the contact lines, said before, stay as they are.)
+    a.status_msg = None;
+    say_lost(&mut a, &json!({"lost": [], "messages": ["Contacts kept on this computer: 1."]}));
+    assert!(a.status_msg.is_none());
 }
 
 /// What `draw` puts on the screen.

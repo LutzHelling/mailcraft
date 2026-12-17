@@ -479,7 +479,7 @@ const LOST_NAMED: usize = 5;
 
 /// The changes that still waited for the server that was put away are lost: the owner is told of which
 /// events, in one line with what became of contact changes (`messages`): the status bar holds one.
-fn say_lost(app: &mut MailApp, said: &serde_json::Value) {
+pub(crate) fn say_lost(app: &mut MailApp, said: &serde_json::Value) {
     let lost: Vec<&str> =
         said.get("lost").and_then(serde_json::Value::as_array).map(|l| l.iter().filter_map(serde_json::Value::as_str).collect()).unwrap_or_default();
     if lost.is_empty() {

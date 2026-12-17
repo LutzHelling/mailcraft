@@ -1959,3 +1959,26 @@ fn a_move_whose_card_went_stays_on_this_computer_after_a_restart_too() {
     assert!(d.ask().writes.is_empty() && d.s.mailbox.contact_changes.is_empty());
     assert_eq!((d.s.mailbox.contact(id).unwrap().folder, d.said.len()), (0, 1), "{:?}", d.said);
 }
+
+/// A server put away with both a contact's and an appointment's change still waiting tells of both:
+/// the contacts in `messages`, the events by name in `lost`.
+#[test]
+fn a_server_put_away_tells_of_contacts_and_events_that_waited() {
+    let mut d = desk("both");
+    d.read();
+    d.make();
+    let work = "https://dav.example.org/cal/ada/work/";
+    let state = mailcraft_model::DavCollectionState { href: work.into(), ..Default::default() };
+    d.s.mailbox.account_mut(d.id).unwrap().dav.as_mut().unwrap().collections.push(state);
+    let base = mailcraft_model::Event { title: "Termin".into(), ..Default::default() };
+    d.s.mailbox.event_changes.push(mailcraft_model::remote::EventChange {
+        account: d.id,
+        kind: mailcraft_model::remote::EventChangeKind::Delete,
+        remote: format!("{work}1.ics"),
+        base: Some(Box::new(base)),
+        ..Default::default()
+    });
+    let answer = d.s.run("account.davOff", &json!({"id": d.id})).unwrap();
+    assert_eq!(answer["lost"], json!(["Termin"]));
+    assert_eq!(answer["messages"].as_array().map(Vec::len), Some(1), "{answer}");
+}
