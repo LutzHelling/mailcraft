@@ -1440,15 +1440,14 @@ fn options(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
     crate::calendar_view::work_hours_option(app, ui);
     #[cfg(not(target_arch = "wasm32"))]
     {
-        row(ui, tl!("CalDAV calendar sync"), |ui| {
-            let mut enabled = app.ui.caldav_enabled;
-            if ui.checkbox(&mut enabled, tl!("Read calendars from CalDAV servers")).changed() {
-                let _ = app.execute("ui.caldavEnabled", json!({"value": enabled}));
-            }
-        });
+        section(ui, tl!("CalDAV"), t);
+        let mut enabled = app.ui.caldav_enabled;
+        if ui.checkbox(&mut enabled, tl!("Synchronize calendars from CalDAV servers")).changed() {
+            let _ = app.execute("ui.caldavEnabled", json!({"value": enabled}));
+        }
         ui.label(
             egui::RichText::new(tl!(
-                "Off by default. Configure each account's calendar server here. Event changes are sent to calendars whose servers allow writing."
+                "Turn this on to set up a CalDAV server for each account below and read its calendars. Event changes are sent only when the server allows writing."
             ))
             .font(regular(11.5))
             .color(t.text_dim),
@@ -1457,7 +1456,7 @@ fn options(app: &mut MailApp, ui: &mut Ui, t: &Tokens) {
             let accounts: Vec<mailcraft_model::Account> =
                 app.session.mailbox.accounts.iter().filter(|account| account.may_have_dav()).cloned().collect();
             if !accounts.is_empty() {
-                section(ui, tl!("Calendars and Contacts"), t);
+                section(ui, tl!("CalDAV accounts"), t);
                 for account in accounts {
                     crate::dav_settings::options_row(app, ui, t, &account);
                 }

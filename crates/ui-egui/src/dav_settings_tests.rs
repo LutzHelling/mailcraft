@@ -92,6 +92,8 @@ fn existing_caldav_settings_can_be_opened_from_options() {
     w.state_mut().execute("ui.backstage", json!({"value": true, "page": "options"})).unwrap();
     w.run_steps(5);
 
+    assert!(w.query_by_label("calendar@example.net").is_some(), "the settings row identifies which account it belongs to");
+    assert!(w.query_by_label("Calendars and contacts: dav.example.org").is_some(), "the configured server is shown under that account");
     w.get_by_role_and_label(Role::Link, tl!("Change…")).scroll_to_me();
     w.run_steps(10);
     w.get_by_role_and_label(Role::Link, tl!("Change…")).click();
@@ -1363,7 +1365,7 @@ fn info_offers_contacts_only_where_they_are_read() {
         change(&mut account);
         *a.session.mailbox.account_mut(id).unwrap() = account.clone();
         let said = shown(|ui| crate::dav_settings::options_row(&mut a, ui, &t, &account));
-        assert_eq!(said.first().map(String::as_str), Some(line), "{which}");
+        assert!(said.iter().any(|text| text == line), "{which}: {said:?}");
     }
 }
 

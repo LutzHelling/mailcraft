@@ -29,7 +29,7 @@ use crate::dav_find::{DavFindEvent, DavFindJob};
 
 use crate::MailApp;
 use crate::dialogs::{buttons, window};
-use crate::theme::{Tokens, regular};
+use crate::theme::{Tokens, regular, semibold};
 
 /// The dialog's state: what the owner is typing.
 pub struct DavSettings {
@@ -813,7 +813,11 @@ pub(crate) fn options_row(app: &mut MailApp, ui: &mut Ui, t: &Tokens, a: &Accoun
     if !app.session.dav_enabled || !may_have(a) {
         return;
     }
-    ui.horizontal(|ui| {
+    let account = if a.email.is_empty() { tl!("Local mailbox").to_string() } else { a.address().full() };
+    egui::Frame::group(ui.style()).show(ui, |ui| {
+        crate::rtl::line(ui, |ui| {
+            ui.label(egui::RichText::new(account).font(semibold(12.5)).color(t.text));
+        });
         let (line, link) = match a.dav.as_ref() {
             None if own_calendars_elsewhere(a).is_some() => {
                 // (Its contacts too, but for one whose own server keeps them.)
@@ -827,10 +831,13 @@ pub(crate) fn options_row(app: &mut MailApp, ui: &mut Ui, t: &Tokens, a: &Accoun
             None => (tl!("Calendars and contacts: not set up").to_string(), tl!("Set Up…")),
             Some(_) => (server_line(a), tl!("Change…")),
         };
-        ui.label(egui::RichText::new(line).font(regular(11.5)).color(t.text_dim));
-        if ui.link(link).on_hover_text(tl!("Where this account's calendars and contacts are kept")).clicked() {
-            let _ = app.run("ui.dialog", json!({"name": "davSettings", "id": a.id}));
-        }
+        crate::rtl::line(ui, |ui| {
+            ui.add_space(12.0);
+            ui.label(egui::RichText::new(line).font(regular(11.5)).color(t.text_dim));
+            if ui.link(link).on_hover_text(tl!("Where this account's calendars and contacts are kept")).clicked() {
+                let _ = app.run("ui.dialog", json!({"name": "davSettings", "id": a.id}));
+            }
+        });
     });
     for line in [Some(preview(app).to_string()), status].into_iter().flatten() {
         ui.horizontal(|ui| {

@@ -3172,6 +3172,11 @@ msgstr "按主题"
 msgid "By mail"
 msgstr "通过邮件"
 
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "CalDAV"
+msgstr ""
+
 #. command label
 #: crates/ui-egui/src/lib.rs
 msgid "CalDAV Calendar Sync"
@@ -3184,7 +3189,7 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
-msgid "CalDAV calendar sync"
+msgid "CalDAV accounts"
 msgstr ""
 
 #. what a command says
@@ -3273,7 +3278,7 @@ msgid "Calendars"
 msgstr "日历"
 
 #. interface
-#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs
+#: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Calendars and Contacts"
 msgstr "日历和联系人"
@@ -10184,7 +10189,7 @@ msgid "Loading…"
 msgstr "正在加载…"
 
 #. interface
-#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dialogs.rs
+#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Local mailbox"
 msgstr "本地邮箱"
@@ -13689,11 +13694,6 @@ msgid "Off"
 msgstr "关"
 
 #. interface
-#: crates/ui-egui/src/backstage.rs
-msgid "Off by default. Configure each account's calendar server here. Event changes are sent to calendars whose servers allow writing."
-msgstr ""
-
-#. interface
 #: crates/ui-egui/src/reading/remote.rs
 #, fuzzy
 msgid "Off: pictures are kept in memory only, and downloaded again when next needed, so their server may see more openings."
@@ -15539,11 +15539,6 @@ msgstr "阅读邀请"
 #, fuzzy
 msgid "Read again for each new message. If unavailable, the usual signature is used."
 msgstr "每封新邮件都会重新读取。若不可用,则使用常规签名。"
-
-#. interface
-#: crates/ui-egui/src/backstage.rs
-msgid "Read calendars from CalDAV servers"
-msgstr ""
 
 #. interface
 #: crates/ui-egui/src/advanced_search.rs
@@ -19790,6 +19785,11 @@ msgstr "与 Outlook 同步：部分开启"
 #, fuzzy
 msgid "Synchronization"
 msgstr "同步"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Synchronize calendars from CalDAV servers"
+msgstr ""
 
 #. name
 #: crates/model/src/rich.rs
@@ -24313,6 +24313,11 @@ msgstr "星期二"
 #, fuzzy
 msgid "Turn on attachment previews in File › Options."
 msgstr "请在“文件”→“选项”中启用附件预览。"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Turn this on to set up a CalDAV server for each account below and read its calendars. Event changes are sent only when the server allows writing."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/updates.rs

@@ -3182,6 +3182,11 @@ msgstr "Konuya Göre"
 msgid "By mail"
 msgstr "E-postayla"
 
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "CalDAV"
+msgstr ""
+
 #. command label
 #: crates/ui-egui/src/lib.rs
 msgid "CalDAV Calendar Sync"
@@ -3194,7 +3199,7 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
-msgid "CalDAV calendar sync"
+msgid "CalDAV accounts"
 msgstr ""
 
 #. what a command says
@@ -3283,7 +3288,7 @@ msgid "Calendars"
 msgstr "Takvimler"
 
 #. interface
-#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs
+#: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Calendars and Contacts"
 msgstr "Takvimler ve Kişiler"
@@ -10212,7 +10217,7 @@ msgid "Loading…"
 msgstr "Yükleniyor…"
 
 #. interface
-#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dialogs.rs
+#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Local mailbox"
 msgstr "Yerel posta kutusu"
@@ -13722,11 +13727,6 @@ msgid "Off"
 msgstr "Kapalı"
 
 #. interface
-#: crates/ui-egui/src/backstage.rs
-msgid "Off by default. Configure each account's calendar server here. Event changes are sent to calendars whose servers allow writing."
-msgstr ""
-
-#. interface
 #: crates/ui-egui/src/reading/remote.rs
 #, fuzzy
 msgid "Off: pictures are kept in memory only, and downloaded again when next needed, so their server may see more openings."
@@ -15576,11 +15576,6 @@ msgstr "Daveti Oku"
 #, fuzzy
 msgid "Read again for each new message. If unavailable, the usual signature is used."
 msgstr "Her yeni iletide yeniden okunur. Kullanılamıyorsa olağan imza kullanılır."
-
-#. interface
-#: crates/ui-egui/src/backstage.rs
-msgid "Read calendars from CalDAV servers"
-msgstr ""
 
 #. interface
 #: crates/ui-egui/src/advanced_search.rs
@@ -19837,6 +19832,11 @@ msgstr "Outlook ile eşitleme: kısmen açık"
 #, fuzzy
 msgid "Synchronization"
 msgstr "Eşitleme"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Synchronize calendars from CalDAV servers"
+msgstr ""
 
 #. name
 #: crates/model/src/rich.rs
@@ -24381,6 +24381,11 @@ msgstr "Salı"
 #, fuzzy
 msgid "Turn on attachment previews in File › Options."
 msgstr "Dosya › Seçenekler bölümünden ek önizlemelerini açın."
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Turn this on to set up a CalDAV server for each account below and read its calendars. Event changes are sent only when the server allows writing."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/updates.rs

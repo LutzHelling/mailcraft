@@ -3174,6 +3174,11 @@ msgstr "件名順"
 msgid "By mail"
 msgstr "メールで"
 
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "CalDAV"
+msgstr ""
+
 #. command label
 #: crates/ui-egui/src/lib.rs
 msgid "CalDAV Calendar Sync"
@@ -3186,7 +3191,7 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/backstage.rs
-msgid "CalDAV calendar sync"
+msgid "CalDAV accounts"
 msgstr ""
 
 #. what a command says
@@ -3275,7 +3280,7 @@ msgid "Calendars"
 msgstr "予定表"
 
 #. interface
-#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs
+#: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
 msgid "Calendars and Contacts"
 msgstr "予定表と連絡先"
@@ -10188,7 +10193,7 @@ msgid "Loading…"
 msgstr "読み込み中…"
 
 #. interface
-#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dialogs.rs
+#: crates/ui-egui/src/backstage.rs crates/ui-egui/src/dav_settings.rs crates/ui-egui/src/dialogs.rs
 #, fuzzy
 msgid "Local mailbox"
 msgstr "ローカル メールボックス"
@@ -13695,11 +13700,6 @@ msgid "Off"
 msgstr "オフ"
 
 #. interface
-#: crates/ui-egui/src/backstage.rs
-msgid "Off by default. Configure each account's calendar server here. Event changes are sent to calendars whose servers allow writing."
-msgstr ""
-
-#. interface
 #: crates/ui-egui/src/reading/remote.rs
 #, fuzzy
 msgid "Off: pictures are kept in memory only, and downloaded again when next needed, so their server may see more openings."
@@ -15547,11 +15547,6 @@ msgstr "招待を読む"
 #, fuzzy
 msgid "Read again for each new message. If unavailable, the usual signature is used."
 msgstr "新しいメッセージのたびに読み込み直します。読み込めないときは、通常の署名が使われます。"
-
-#. interface
-#: crates/ui-egui/src/backstage.rs
-msgid "Read calendars from CalDAV servers"
-msgstr ""
 
 #. interface
 #: crates/ui-egui/src/advanced_search.rs
@@ -19803,6 +19798,11 @@ msgstr "Outlook と同期: 一部オン"
 #, fuzzy
 msgid "Synchronization"
 msgstr "同期"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Synchronize calendars from CalDAV servers"
+msgstr ""
 
 #. name
 #: crates/model/src/rich.rs
@@ -24326,6 +24326,11 @@ msgstr "火曜日"
 #, fuzzy
 msgid "Turn on attachment previews in File › Options."
 msgstr "添付ファイルのプレビューは、ファイル › オプションで有効にできます。"
+
+#. interface
+#: crates/ui-egui/src/backstage.rs
+msgid "Turn this on to set up a CalDAV server for each account below and read its calendars. Event changes are sent only when the server allows writing."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/updates.rs
