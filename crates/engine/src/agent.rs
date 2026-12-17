@@ -714,8 +714,6 @@ const NEVER: &[&str] = &[
     // for the owner.
     "mail.dismissReminder",
     "mail.postponeReminder",
-    // Enabling CalDAV starts reading remote calendars: only the owner may opt in.
-    "ui.caldavEnabled",
     // The host's side of a synchronisation: what came from a server is the host's to say.
     "sync.request",
     "sync.apply",
@@ -815,7 +813,6 @@ const NEVER: &[&str] = &[
     "ui.copyDiagnostics",
     // Only the owner may configure an OAuth registration; an agent has no route to its
     // installed-app registration value, even when granted account/settings commands.
-    "ui.caldavEnabled",
     "ui.googleClientId",
     "ui.googleClientSecret",
     // The owner's own keys (#30 R12, R13): imported, removed and looked for in the window only,

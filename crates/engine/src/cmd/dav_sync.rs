@@ -154,7 +154,7 @@ fn changes(s: &mut Session, v: &Value) -> CmdResult {
                             Some(s.zone()),
                         )
                     } else {
-                        series_move_resource(s, account, &collection, &change)?
+                        series_move_resource(s, account, &collection, change)?
                     };
                     writes.push(DavWrite {
                         kind: DavWriteKind::Create,
