@@ -411,6 +411,12 @@ fn a_calendar_an_undo_brings_back_over_the_cap_goes_with_the_next_listing() {
 /// kept on this computer, as one the server refuses.
 #[test]
 fn a_change_waiting_in_a_calendar_back_over_the_cap_is_given_up_with_the_next_listing() {
+    given_up_back_over_the_cap(false);
+    // (No room for a calendar of the mailbox's own: what was made here stays where it is.)
+    given_up_back_over_the_cap(true);
+}
+
+fn given_up_back_over_the_cap(full: bool) {
     let (mut s, id) = session(AccountKind::Imap);
     s.mailbox.account_mut(id).unwrap().oauth = None;
     s.run("account.davSet", &json!({"id": id, "contactHomes": [BOOKS]})).unwrap();
@@ -445,6 +451,15 @@ fn a_change_waiting_in_a_calendar_back_over_the_cap_is_given_up_with_the_next_li
         base: Some(Box::new(dinner)),
         ..Default::default()
     });
+    if full {
+        let subscribed = |c: &mut Calendar| c.subscription = Some(Default::default());
+        s.mailbox.calendars.iter_mut().filter(|c| c.origin.is_local()).for_each(subscribed);
+        while s.mailbox.calendars.len() < super::dav_sync::MAX_CALENDARS {
+            let mut c = Calendar { id: s.mailbox.alloc_id(), name: "Feed".into(), ..Default::default() };
+            subscribed(&mut c);
+            s.mailbox.calendars.push(c);
+        }
+    }
     let asked = s.run("sync.davRequest", &json!({"account": id})).unwrap();
     assert!(asked.to_string().find(SECOND).is_none(), "the request has no room for it: {asked}");
 
@@ -454,7 +469,11 @@ fn a_change_waiting_in_a_calendar_back_over_the_cap_is_given_up_with_the_next_li
     assert!(s.mailbox.event(trip).is_none(), "the server's event goes with its calendar");
     let kept = s.mailbox.event(packing).and_then(|e| s.mailbox.calendar(e.calendar)).unwrap();
     assert!(kept.origin.is_local() && !kept.is_subscribed(), "what was made here stays on this computer");
-    assert!(s.mailbox.calendar(back).is_none() && s.mailbox.calendar(900).is_some(), "the calendar goes, nothing else");
+    if full {
+        assert_eq!(s.mailbox.event(packing).map(|e| e.calendar), Some(back), "it stays, and its calendar with it");
+    } else {
+        assert!(s.mailbox.calendar(back).is_none() && s.mailbox.calendar(900).is_some(), "the calendar goes, nothing else");
+    }
 }
 
 /// A calendar that came since a step stays through its undo also when the step had as many collections

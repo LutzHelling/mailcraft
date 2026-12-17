@@ -1545,8 +1545,11 @@ fn no_state_gone(s: &mut Session, account: Id, href: &str, took: &mut Took) {
         took.told = true;
         let title = c.base.as_deref().map(|b| b.title.clone()).or_else(|| s.mailbox.event(c.event).map(|e| e.title.clone())).unwrap_or_default();
         // (A deletion goes silently, as when its calendar goes with a whole listing.)
+        // (Without room for a calendar of its own, it stays where it is: the calendar then stays
+        // too, as the mailbox's own. Said either way, as a put the server refuses is.)
         if c.kind == EventChangeKind::Create {
-            if super::remote::keep_on_this_computer(&mut s.mailbox, c.event) {
+            if s.mailbox.event(c.event).is_some() {
+                super::remote::keep_on_this_computer(&mut s.mailbox, c.event);
                 took.refused.push(title);
             }
         } else if c.kind == EventChangeKind::Update {
