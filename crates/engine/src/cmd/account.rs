@@ -1297,6 +1297,7 @@ fn edit(s: &mut Session, v: &Value) -> CmdResult {
             dav.collections.retain(|c| !c.contacts);
         }
     }
+    let unsent = super::dav_contacts::unsent(&s.mailbox, id, &books_dropped);
     *s.mailbox.account_mut(id)? = a;
     if !books_dropped.is_empty() {
         s.mailbox.keep_dav_as_own(id, &books_dropped);
@@ -1306,6 +1307,7 @@ fn edit(s: &mut Session, v: &Value) -> CmdResult {
         super::dav_sync::forget_server(s, id);
         s.mailbox.keep_dav_as_own(id, &collections);
     }
+    let messages = super::dav_contacts::unsent_lines(&s.mailbox, &unsent);
     // Its online archive goes by its address, name and colour (#1834 review).
     s.mailbox.refresh_archive_of(id);
     if let Some(archive) = archive_goes {
@@ -1345,7 +1347,11 @@ fn edit(s: &mut Session, v: &Value) -> CmdResult {
             s.mailbox.message_mut(m)?.stale = false;
         }
     }
-    Ok(json!({"id": id}))
+    let mut done = json!({"id": id});
+    if !messages.is_empty() {
+        done["messages"] = json!(messages);
+    }
+    Ok(done)
 }
 
 /// Every folder the server has of `account`, and of the shared mailboxes opened through it, is
@@ -1383,12 +1389,13 @@ fn forget_ews_certificate(s: &mut Session, v: &Value) -> CmdResult {
 /// where the account's folder list went on from and where each of its folders did, so that the
 /// next run reads from the start (#252); and the signature the old one's server gave (#484), so
 /// that the other mailbox's is taken in as the first one is, beside the old one's, which stays as
-/// a signature of the owner's.
+/// a signature of the owner's; and that the old one has no online archive (#2683).
 fn forget_ews_states(mb: &mut mailcraft_model::Mailbox, account: Id) {
     if let Some(server) = mb.account_mut(account).ok().and_then(|a| a.ews.as_mut()) {
         server.hierarchy.clear();
         server.signature_seen = 0;
         server.signature_name.clear();
+        server.archive_absent = 0;
     }
     for f in mb.folders.iter_mut().filter(|f| f.account == account) {
         if let Some(server) = f.server.as_mut() {

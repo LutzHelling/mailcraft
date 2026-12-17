@@ -595,6 +595,64 @@ fn capped(value: &Value, name: &str, most: usize) -> String {
     text(value, name).chars().filter(|c| !c.is_control() || *c == ' ').take(most).collect()
 }
 
+/// A message's subject, at most `most` characters: a run of white space with a tab or a line
+/// break in it becomes one space, so that the words around it stay apart (#2910). Spaces alone
+/// are the sender's own and stay; other control characters are left out.
+fn subject_of(value: &Value, most: usize) -> String {
+    let mut out = String::new();
+    let mut length = 0usize;
+    let mut broken = false;
+    for c in text(value, "subject").chars() {
+        if c.is_control() {
+            broken |= c.is_whitespace();
+            continue;
+        }
+        if broken && c == ' ' {
+            continue;
+        }
+        if broken && length > 0 && length < most && !out.ends_with(' ') {
+            out.push(' ');
+            length = length.saturating_add(1);
+        }
+        broken = false;
+        if length >= most {
+            break;
+        }
+        out.push(c);
+        length = length.saturating_add(1);
+    }
+    out
+}
+
+/// A message's `bodyPreview` on one line: Graph keeps the message's line breaks in it, so every
+/// run of white space becomes one space, as it does in the previews of Exchange and JMAP accounts
+/// (#2910). Other control characters are left out, where those accounts put a space.
+fn preview_of(value: &Value) -> String {
+    let mut out = String::new();
+    let mut length = 0usize;
+    let mut space = false;
+    for c in text(value, "bodyPreview").chars() {
+        if c.is_whitespace() {
+            space = length > 0;
+            continue;
+        }
+        if c.is_control() {
+            continue;
+        }
+        let needed = if space { 2 } else { 1 };
+        if length.saturating_add(needed) > MAX_PREVIEW {
+            break;
+        }
+        if space {
+            out.push(' ');
+            space = false;
+        }
+        out.push(c);
+        length = length.saturating_add(needed);
+    }
+    out
+}
+
 pub(super) fn address_of(value: &Value) -> Option<Address> {
     let at = value.get("emailAddress")?;
     let email = capped(at, "address", 320);
@@ -662,8 +720,7 @@ fn entry_of(value: &Value, folder: &str) -> Option<Entry> {
     // end of a subject past what is kept of one (#566).
     let listed = |name: &str| value.get(name).and_then(Value::as_array).map_or(0, Vec::len);
     let (to, cc) = (people(value, "toRecipients"), people(value, "ccRecipients"));
-    let cut =
-        to.len() < listed("toRecipients") || cc.len() < listed("ccRecipients") || capped(value, "subject", MAX_TEXT + 1).chars().count() > MAX_TEXT;
+    let cut = to.len() < listed("toRecipients") || cc.len() < listed("ccRecipients") || subject_of(value, MAX_TEXT + 1).chars().count() > MAX_TEXT;
     let categories_cut = listed("categories") > MAX_CATEGORIES;
     let server = ServerMessage {
         id,
@@ -694,13 +751,13 @@ fn entry_of(value: &Value, folder: &str) -> Option<Entry> {
     Some(Entry::Message(Box::new(GraphMessage {
         server,
         message_id: capped(value, "internetMessageId", MAX_TEXT),
-        subject: capped(value, "subject", MAX_TEXT),
+        subject: subject_of(value, MAX_TEXT),
         from: value.get("from").and_then(address_of).unwrap_or_default(),
         to,
         cc,
         sent: when("sentDateTime").unwrap_or(received),
         received,
-        preview: capped(value, "bodyPreview", MAX_PREVIEW),
+        preview: preview_of(value),
         has_attachments: value.get("hasAttachments").and_then(Value::as_bool),
         draft: value.get("isDraft").and_then(Value::as_bool),
         // Absent when the listing didn't ask: a draft already here keeps what it has.

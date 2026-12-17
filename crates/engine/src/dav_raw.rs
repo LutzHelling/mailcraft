@@ -318,6 +318,17 @@ pub fn read(mailbox_file: &Path, account: Id, href: &str, etag: &str) -> Option<
     String::from_utf8(raw.to_vec()).ok()
 }
 
+/// The whole file kept for `href` in the folder `dir`, as it was put ([`Store::put`]): a contact's
+/// card, which says its ETag itself.
+pub(crate) fn read_in(dir: &Path, href: &str) -> Option<String> {
+    settle();
+    let bytes = std::fs::read(dir.join(name_of(href))).ok()?;
+    if bytes.len() > MAX_RAW {
+        return None;
+    }
+    String::from_utf8(bytes).ok()
+}
+
 /// Whether a document is kept for `href` as it came with `etag`. One that is there and can't be
 /// looked into just now is.
 pub fn has(mailbox_file: &Path, account: Id, href: &str, etag: &str) -> bool {

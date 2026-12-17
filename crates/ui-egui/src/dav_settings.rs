@@ -478,13 +478,15 @@ impl DavSettings {
 const LOST_NAMED: usize = 5;
 
 /// The changes that still waited for the server that was put away are lost: the owner is told of which
-/// events.
+/// events, in one line with what became of contact changes (`messages`): the status bar holds one.
 fn say_lost(app: &mut MailApp, said: &serde_json::Value) {
     let lost: Vec<&str> =
         said.get("lost").and_then(serde_json::Value::as_array).map(|l| l.iter().filter_map(serde_json::Value::as_str).collect()).unwrap_or_default();
     if lost.is_empty() {
         return;
     }
+    let messages: Vec<&str> =
+        said.get("messages").and_then(serde_json::Value::as_array).into_iter().flatten().filter_map(serde_json::Value::as_str).collect();
     let mut titles = lost.iter().take(LOST_NAMED).map(|t| format!("\"{t}\"")).collect::<Vec<_>>().join(", ");
     if lost.len() > LOST_NAMED {
         titles.push_str(", …");
@@ -494,13 +496,15 @@ fn say_lost(app: &mut MailApp, said: &serde_json::Value) {
         "A change still waiting to be sent to the previous calendar server is lost: {titles}.",
         "Changes to {n} events still waiting to be sent to the previous calendar server are lost: {titles}."
     );
-    app.status(crate::i18n::fmt(&text, &[("titles", &titles)]));
+    let line =
+        std::iter::once(crate::i18n::fmt(&text, &[("titles", &titles)])).chain(messages.iter().map(|m| m.to_string())).collect::<Vec<_>>().join(" ");
+    app.status(line);
 }
 
 /// What the preview does and doesn't do (#209), with changes to appointments going up (`writes`) or not.
 pub(crate) fn preview(writes: bool) -> &'static str {
     if writes {
-        tl!("Preview: appointments can be changed here too where the server allows it, and contacts are read-only for now.")
+        tl!("Preview: appointments and contacts can be changed here too where the server allows it.")
     } else {
         tl!("Preview: calendars and contacts are read-only for now.")
     }

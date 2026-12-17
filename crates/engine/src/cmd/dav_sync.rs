@@ -1094,6 +1094,7 @@ fn request(s: &mut Session, v: &Value) -> CmdResult {
         creates,
         deletes,
         updates,
+        writes: Vec::new(),
     };
     // (After every other, even within one second.)
     let turn = now.max(s.dav_asked.values().map(|(at, _)| *at).max().map_or(i64::MIN, |last| last.saturating_add(1)));

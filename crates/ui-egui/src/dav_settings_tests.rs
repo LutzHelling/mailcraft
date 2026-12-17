@@ -1332,5 +1332,5 @@ fn the_window_says_before_save_that_it_cannot_be_undone() {
 #[test]
 fn the_preview_line_says_whether_calendars_are_only_read() {
     assert!(preview(false).contains("calendars and contacts are read-only"));
-    assert!(preview(true).contains("appointments can be changed here") && preview(true).contains("contacts are read-only"));
+    assert!(preview(true).contains("appointments and contacts can be changed here"));
 }
