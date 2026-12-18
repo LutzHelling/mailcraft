@@ -839,7 +839,7 @@ pub(crate) fn options_row(app: &mut MailApp, ui: &mut Ui, t: &Tokens, a: &Accoun
             }
         });
     });
-    for line in [Some(preview(app).to_string()), status].into_iter().flatten() {
+    for line in [Some(preview(app).to_string()), status(app, a)].into_iter().flatten() {
         ui.horizontal(|ui| {
             ui.add_space(36.0);
             ui.label(egui::RichText::new(line).font(regular(11.5)).color(t.text_dim));

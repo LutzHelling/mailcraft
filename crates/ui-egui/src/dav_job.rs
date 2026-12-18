@@ -335,19 +335,29 @@ impl MailApp {
         }
         let Some(ask) = self.next_dav_ask(&skip, now, between) else { return };
         let account = ask.account;
-        let changes = match self.session.run("sync.davChanges", &json!({"account": account})) {
-            Ok(value) => match serde_json::from_value::<DavChanges>(value) {
-                Ok(changes) => changes,
-                Err(_) => {
-                    self.session.sync_status = tl!("Calendar changes could not be prepared for sending.").to_string();
+        let changes = if ask.contacts {
+            DavChanges {
+                account: ask.account,
+                email: ask.email.clone(),
+                server: ask.server.clone(),
+                generation: ask.generation,
+                ..Default::default()
+            }
+        } else {
+            match self.session.run("sync.davChanges", &json!({"account": account})) {
+                Ok(value) => match serde_json::from_value::<DavChanges>(value) {
+                    Ok(changes) => changes,
+                    Err(_) => {
+                        self.session.sync_status = tl!("Calendar changes could not be prepared for sending.").to_string();
+                        log::warn!("calendar changes could not be prepared for sending");
+                        return;
+                    }
+                },
+                Err(error) => {
+                    self.session.sync_status = error.to_string();
                     log::warn!("calendar changes could not be prepared for sending");
                     return;
                 }
-            },
-            Err(error) => {
-                self.session.sync_status = error.to_string();
-                log::warn!("calendar changes could not be prepared for sending");
-                return;
             }
         };
         let sent = self.dav_passwords_of(account);

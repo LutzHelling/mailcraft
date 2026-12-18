@@ -62,8 +62,8 @@ use mailcraft_model::dav_down::{MAX_READ, MAX_RESOURCES};
 use mailcraft_model::dav_down::{MAX_RUN_CHANGES, MAX_RUN_RAW};
 use mailcraft_model::remote::{EventOutcome, EventResult, EventsUploaded, MAX_EVENT_OPS};
 use mailcraft_model::{
-    DavAsk, DavAskCollection, DavCalendar, DavChange, DavChanges, DavDownload, DavListing, DavProblem, DavRead, DavReadState, DavServer, DavUploaded,
-    DavWrite, DavWriteKind, Rgb,
+    DavAsk, DavAskCollection, DavCalendar, DavChange, DavChanges, DavDownload, DavEventWrite, DavEventWriteKind, DavListing, DavProblem, DavRead,
+    DavReadState, DavServer, DavUploaded, Rgb,
 };
 
 use crate::NetError;
@@ -268,6 +268,7 @@ fn send(ask: &DavAsk, changes: &DavChanges, passwords: Passwords<'_>, x: &dyn Ht
         last_failure: None,
         errors: false,
         kind: Kind::Calendar,
+        unsure: false,
     };
     for home in ask.homes.iter().take(DavServer::MAX_HOMES) {
         if DavServer::check_home(home).is_ok() {
@@ -290,14 +291,14 @@ fn send(ask: &DavAsk, changes: &DavChanges, passwords: Passwords<'_>, x: &dyn Ht
         let valid = !write.ops.is_empty()
             && write.ops.iter().all(|op| !op.of_occurrence() && (!op.mails_others() || op.send))
             && match write.kind {
-                DavWriteKind::Create => {
+                DavEventWriteKind::Create => {
                     write.href.is_empty()
                         && write.etag.is_empty()
                         && write.raw.as_ref().is_some_and(|raw| raw.len() <= mailcraft_dav::request::MAX_RESOURCE)
                         && write.ops.len() == 1
                         && write.ops.iter().all(|op| op.kind == mailcraft_model::remote::EventChangeKind::Create)
                 }
-                DavWriteKind::Replace => {
+                DavEventWriteKind::Replace => {
                     !write.href.is_empty()
                         && !write.etag.is_empty()
                         && write.raw.as_ref().is_some_and(|raw| raw.len() <= mailcraft_dav::request::MAX_RESOURCE)
@@ -305,7 +306,7 @@ fn send(ask: &DavAsk, changes: &DavChanges, passwords: Passwords<'_>, x: &dyn Ht
                             matches!(op.kind, mailcraft_model::remote::EventChangeKind::Update | mailcraft_model::remote::EventChangeKind::Delete)
                         })
                 }
-                DavWriteKind::Delete => {
+                DavEventWriteKind::Delete => {
                     !write.href.is_empty()
                         && !write.etag.is_empty()
                         && write.raw.is_none()
@@ -322,29 +323,29 @@ fn send(ask: &DavAsk, changes: &DavChanges, passwords: Passwords<'_>, x: &dyn Ht
             out.problem = DavProblem::Refused;
             continue;
         }
-        let target = if write.kind == DavWriteKind::Create { &write.collection } else { &write.href };
+        let target = if write.kind == DavEventWriteKind::Create { &write.collection } else { &write.href };
         let created_href = std::cell::RefCell::new(String::new());
         let response = run.call_with_redirects(site, target, false, &|endpoint, url| match write.kind {
-            DavWriteKind::Create => {
+            DavEventWriteKind::Create => {
                 let Some(raw) = write.raw.as_deref() else { return Err(mailcraft_dav::request::RequestError::Invalid) };
                 let (href, request) = endpoint.put_create(Kind::Calendar, url, &write.name, raw)?;
                 *created_href.borrow_mut() = href;
                 Ok(request)
             }
-            DavWriteKind::Replace => {
+            DavEventWriteKind::Replace => {
                 let Some(raw) = write.raw.as_deref() else { return Err(mailcraft_dav::request::RequestError::Invalid) };
                 endpoint.put_change(Kind::Calendar, &write.collection, url, &write.etag, raw)
             }
-            DavWriteKind::Delete => endpoint.delete(&write.collection, url, &write.etag),
+            DavEventWriteKind::Delete => endpoint.delete(&write.collection, url, &write.etag),
         });
         match response {
             Ok(response) => match status::classify(&response, now) {
                 Verdict::Done => {
                     let created_href = created_href.into_inner();
-                    let href = if write.kind == DavWriteKind::Create { created_href.as_str() } else { write.href.as_str() };
+                    let href = if write.kind == DavEventWriteKind::Create { created_href.as_str() } else { write.href.as_str() };
                     add_write_outcomes(&mut out.uploaded, write, EventResult::Done, href, "", response.status());
                 }
-                Verdict::Gone if write.kind == DavWriteKind::Delete => {
+                Verdict::Gone if write.kind == DavEventWriteKind::Delete => {
                     add_write_outcomes(&mut out.uploaded, write, EventResult::Done, &write.href, "", response.status());
                 }
                 Verdict::PreconditionFailed => {
@@ -402,7 +403,7 @@ fn send(ask: &DavAsk, changes: &DavChanges, passwords: Passwords<'_>, x: &dyn Ht
     out
 }
 
-fn add_write_outcomes(uploaded: &mut EventsUploaded, write: &DavWrite, result: EventResult, href: &str, error: &str, status: u16) {
+fn add_write_outcomes(uploaded: &mut EventsUploaded, write: &DavEventWrite, result: EventResult, href: &str, error: &str, status: u16) {
     // The following read refreshes the raw cache before another ETag-conditional edit is allowed.
     for op in write.ops.iter().take(MAX_EVENT_OPS.saturating_sub(uploaded.outcomes.len())) {
         let uid = (op.kind == mailcraft_model::remote::EventChangeKind::Create).then(|| format!("mailcraft-{}@mailcraft.local", op.event));

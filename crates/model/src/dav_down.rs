@@ -358,12 +358,12 @@ pub struct DavDownload {
     pub skipped: u32,
 }
 
-/// One CalDAV resource operation. A create names a new resource; replace and delete carry the
+/// One CalDAV event resource operation. A create names a new resource; replace and delete carry the
 /// resource's ETag so the server can refuse to overwrite a newer copy.
 #[derive(Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
-pub struct DavWrite {
-    pub kind: DavWriteKind,
+pub struct DavEventWrite {
+    pub kind: DavEventWriteKind,
     pub collection: String,
     /// The resource address for replace/delete; empty for create.
     pub href: String,
@@ -376,10 +376,10 @@ pub struct DavWrite {
     pub ops: Vec<crate::remote::EventOp>,
 }
 
-/// How one CalDAV resource is to be changed.
+/// How one CalDAV event resource is to be changed.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum DavWriteKind {
+pub enum DavEventWriteKind {
     #[default]
     Create,
     Replace,
@@ -394,7 +394,7 @@ pub struct DavChanges {
     pub email: String,
     pub server: String,
     pub generation: u64,
-    pub writes: Vec<DavWrite>,
+    pub writes: Vec<DavEventWrite>,
 }
 
 /// What a host heard after sending changes to a calendar server.
@@ -434,9 +434,9 @@ impl std::fmt::Debug for DavDownload {
     }
 }
 
-impl std::fmt::Debug for DavWrite {
+impl std::fmt::Debug for DavEventWrite {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("DavWrite").field("kind", &self.kind).field("ops", &self.ops.len()).finish()
+        f.debug_struct("DavEventWrite").field("kind", &self.kind).field("ops", &self.ops.len()).finish()
     }
 }
 

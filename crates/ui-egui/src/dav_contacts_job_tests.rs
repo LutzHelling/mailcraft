@@ -532,7 +532,7 @@ fn a_changed_contact_goes_up_between_what_still_arrives() {
                 download.collections = vec![DavRead { href: book, state: DavReadState::Read, changes: vec![change], ..Default::default() }];
             }
         }
-        send.send(DavDone { download }).unwrap();
+        send.send(DavDone { download, uploaded: None }).unwrap();
         receive
     }));
     for _ in 0..6 {

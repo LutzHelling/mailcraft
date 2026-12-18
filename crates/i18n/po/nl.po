@@ -14819,8 +14819,8 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
-msgid "Preview: calendars are read-only for now."
-msgstr "Proefversie: agenda's zijn voorlopig alleen-lezen."
+msgid "Preview: calendars and contacts are read-only for now."
+msgstr "Proefversie: agenda's en contactpersonen zijn voorlopig alleen-lezen."
 
 #. android, interface
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
@@ -32474,6 +32474,10 @@ msgid "−Lines"
 msgstr "−Regels"
 
 #, fuzzy
+#~ msgid "Preview: calendars are read-only for now."
+#~ msgstr "Proefversie: agenda's zijn voorlopig alleen-lezen."
+
+#, fuzzy
 #~ msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
 #~ msgstr "De agenda \"{name}\" staat op een agendaserver: deze versie leest hem, maar kan er nog geen wijzigingen naar sturen."
 
@@ -32488,10 +32492,6 @@ msgstr "−Regels"
 #, fuzzy
 #~ msgid "Changes to calendars and contacts on a server are not sent yet in this version."
 #~ msgstr "Wijzigingen in agenda's en contacten op een server worden in deze versie nog niet verzonden."
-
-#, fuzzy
-#~ msgid "Preview: calendars and contacts are read-only for now."
-#~ msgstr "Proefversie: agenda's en contactpersonen zijn voorlopig alleen-lezen."
 
 #, fuzzy
 #~ msgid "Saving sends nothing itself. MailCraft then reads the servers on its own. Giving an account other servers can't be undone, and nor can anything done before it."

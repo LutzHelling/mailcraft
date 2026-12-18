@@ -12668,7 +12668,7 @@ msgstr ""
 
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
-msgid "Preview: calendars are read-only for now."
+msgid "Preview: calendars and contacts are read-only for now."
 msgstr ""
 
 #. android, interface

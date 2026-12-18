@@ -15281,8 +15281,8 @@ msgstr ""
 #. interface
 #: crates/ui-egui/src/dav_settings.rs
 #, fuzzy
-msgid "Preview: calendars are read-only for now."
-msgstr "Zkušební verze: kalendáře jsou zatím jen pro čtení."
+msgid "Preview: calendars and contacts are read-only for now."
+msgstr "Zkušební verze: kalendáře a kontakty jsou zatím jen pro čtení."
 
 #. android, interface
 #: apps/mailcraft-android/app/src/main/kotlin/work/mailcraft/android/CalendarScreen.kt crates/ui-egui/src/reading/remote.rs crates/ui-egui/src/security.rs
@@ -33353,6 +33353,10 @@ msgid "−Lines"
 msgstr "−Řádky"
 
 #, fuzzy
+#~ msgid "Preview: calendars are read-only for now."
+#~ msgstr "Zkušební verze: kalendáře jsou zatím jen pro čtení."
+
+#, fuzzy
 #~ msgid "The calendar \"{name}\" is on a calendar server: this version reads it but can't send changes to it yet."
 #~ msgstr "Kalendář \"{name}\" je na kalendářovém serveru: tato verze ho čte, ale zatím do něj nemůže odesílat změny."
 
@@ -33367,10 +33371,6 @@ msgstr "−Řádky"
 #, fuzzy
 #~ msgid "Changes to calendars and contacts on a server are not sent yet in this version."
 #~ msgstr "Změny kalendářů a kontaktů na serveru se v této verzi zatím neodesílají."
-
-#, fuzzy
-#~ msgid "Preview: calendars and contacts are read-only for now."
-#~ msgstr "Zkušební verze: kalendáře a kontakty jsou zatím jen pro čtení."
 
 #, fuzzy
 #~ msgid "Saving sends nothing itself. MailCraft then reads the servers on its own. Giving an account other servers can't be undone, and nor can anything done before it."

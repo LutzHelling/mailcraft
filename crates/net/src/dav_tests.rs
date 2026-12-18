@@ -9,7 +9,8 @@ use mailcraft_dav::http::{HttpExchange, HttpRequest, HttpResponse, TransportErro
 use mailcraft_dav::standin::{Quirks, StandIn};
 use mailcraft_model::remote::{EventChangeKind, EventOp, EventResult};
 use mailcraft_model::{
-    DavAsk, DavAskCollection, DavChanges, DavKnown, DavProblem, DavRead, DavReadState, DavUploaded, DavWrite, DavWriteKind, DavWriteResult,
+    DavAsk, DavAskCollection, DavChanges, DavEventWrite, DavEventWriteKind, DavKnown, DavProblem, DavRead, DavReadState, DavUploaded, DavWrite,
+    DavWriteKind, DavWriteResult,
 };
 
 use super::*;
@@ -81,7 +82,7 @@ fn names(read: &DavRead) -> Vec<String> {
     names
 }
 
-fn write_changes(write: DavWrite) -> DavChanges {
+fn write_changes(write: DavEventWrite) -> DavChanges {
     DavChanges { account: 7, email: USER.into(), server: String::new(), writes: vec![write], ..Default::default() }
 }
 
@@ -95,8 +96,8 @@ fn create_uses_a_conditional_put_and_answers_the_basic_challenge_only_for_its_ho
     let s = server();
     let collection = s.collection_url("work");
     let body = event("made", "20261201T100000Z");
-    let changes = write_changes(DavWrite {
-        kind: DavWriteKind::Create,
+    let changes = write_changes(DavEventWrite {
+        kind: DavEventWriteKind::Create,
         collection: collection.clone(),
         name: "mailcraft-token".into(),
         raw: Some(body.clone()),
@@ -127,8 +128,8 @@ fn replace_quotes_a_safe_unquoted_etag_and_delete_uses_the_current_etag() {
     let unquoted_etag = etag.trim_matches('"').to_string();
     let href = format!("{}{}/a.ics", ORIGIN, "/dav/cal/owner/work");
     let updated = event("a", "20261202T100000Z");
-    let replace = write_changes(DavWrite {
-        kind: DavWriteKind::Replace,
+    let replace = write_changes(DavEventWrite {
+        kind: DavEventWriteKind::Replace,
         collection: s.collection_url("work"),
         href: href.clone(),
         etag: unquoted_etag.clone(),
@@ -143,8 +144,8 @@ fn replace_quotes_a_safe_unquoted_etag_and_delete_uses_the_current_etag() {
     assert!(s.violations().is_empty(), "{:?}", s.violations());
 
     let current = s.etag_of("work", "a.ics").unwrap();
-    let delete = write_changes(DavWrite {
-        kind: DavWriteKind::Delete,
+    let delete = write_changes(DavEventWrite {
+        kind: DavEventWriteKind::Delete,
         collection: s.collection_url("work"),
         href: href.clone(),
         etag: current.clone(),
@@ -163,8 +164,8 @@ fn a_stale_etag_is_not_overwritten() {
     let original = event("a", "20261201T100000Z");
     s.put_directly("work", "a.ics", &original);
     let href = format!("{}{}/a.ics", ORIGIN, "/dav/cal/owner/work");
-    let changes = write_changes(DavWrite {
-        kind: DavWriteKind::Replace,
+    let changes = write_changes(DavEventWrite {
+        kind: DavEventWriteKind::Replace,
         collection: s.collection_url("work"),
         href: href.clone(),
         etag: "\"stale\"".into(),
@@ -186,8 +187,8 @@ fn a_stale_etag_is_not_overwritten() {
 fn an_invalid_etag_explains_why_the_calendar_write_was_not_sent() {
     let s = server();
     let href = format!("{}{}/a.ics", ORIGIN, "/dav/cal/owner/work");
-    let changes = write_changes(DavWrite {
-        kind: DavWriteKind::Replace,
+    let changes = write_changes(DavEventWrite {
+        kind: DavEventWriteKind::Replace,
         collection: s.collection_url("work"),
         href: href.clone(),
         etag: "not an etag".into(),
@@ -1691,7 +1692,7 @@ fn write(s: &StandIn, kind: DavWriteKind, name: &str, raw: &str) -> DavWrite {
     DavWrite { contact: 3, kind, href: format!("{collection}{name}"), collection, etag, raw: raw.into() }
 }
 
-fn send(s: &StandIn, x: &dyn HttpExchange, writes: Vec<DavWrite>) -> DavDownload {
+fn send_card_writes(s: &StandIn, x: &dyn HttpExchange, writes: Vec<DavWrite>) -> DavDownload {
     let ask = DavAsk { writes, ..ask_contacts(false, Vec::new()) };
     let out = run(&ask, &Held::new(Some(PASSWORD)).lookup(), x, NOW, &Limits::default());
     assert!(s.violations().is_empty(), "{:?}", s.violations());
@@ -1705,22 +1706,22 @@ fn contacts_go_up_and_the_card_is_read_back() {
     for quirks in [Quirks::default(), Quirks { no_put_etag: true, ..Quirks::default() }] {
         let s = server();
         s.set_quirks(quirks);
-        let out = send(&s, &s, vec![write(&s, DavWriteKind::Create, "n.vcf", &card("n"))]);
+        let out = send_card_writes(&s, &s, vec![write(&s, DavWriteKind::Create, "n.vcf", &card("n"))]);
         assert_eq!((out.problem, out.written[0].result), (DavProblem::None, DavWriteResult::Written));
         let back = out.written[0].card.as_ref().unwrap();
         assert_eq!((Some(back.etag.clone()), back.raw.clone()), (s.etag_of("people", "n.vcf"), s.body_of("people", "n.vcf")));
         let changed = card("n").replace("FN:n", "FN:Nadia");
-        let out = send(&s, &s, vec![write(&s, DavWriteKind::Change, "n.vcf", &changed)]);
+        let out = send_card_writes(&s, &s, vec![write(&s, DavWriteKind::Change, "n.vcf", &changed)]);
         assert_eq!(out.written[0].result, DavWriteResult::Written);
         assert_eq!(s.body_of("people", "n.vcf").unwrap(), changed);
-        let out = send(&s, &s, vec![write(&s, DavWriteKind::Look, "n.vcf", ""), write(&s, DavWriteKind::Delete, "n.vcf", "")]);
+        let out = send_card_writes(&s, &s, vec![write(&s, DavWriteKind::Look, "n.vcf", ""), write(&s, DavWriteKind::Delete, "n.vcf", "")]);
         assert_eq!((out.written[0].result, out.written[1].result), (DavWriteResult::Looked, DavWriteResult::Written));
         assert!(out.written[1].card.as_ref().unwrap().gone && s.count("people") == 0);
         // What is gone is said to be.
         let mut late = write(&s, DavWriteKind::Delete, "n.vcf", "");
         late.etag = "\"old\"".into();
         let look = write(&s, DavWriteKind::Look, "n.vcf", "");
-        let out = send(&s, &s, vec![late, look]);
+        let out = send_card_writes(&s, &s, vec![late, look]);
         assert_eq!((out.written[0].result, out.written[1].result), (DavWriteResult::Written, DavWriteResult::Looked));
         assert!(out.written[1].card.as_ref().unwrap().gone);
     }
@@ -1734,7 +1735,7 @@ fn a_version_that_moved_on_is_never_written_over() {
     let delete = write(&s, DavWriteKind::Delete, "a.vcf", "");
     s.put_directly("people", "a.vcf", &card("theirs")).unwrap();
     let create = write(&s, DavWriteKind::Create, "a.vcf", &card("new"));
-    let out = send(&s, &s, vec![change, delete, create]);
+    let out = send_card_writes(&s, &s, vec![change, delete, create]);
     for one in &out.written {
         assert_eq!((one.result, one.status), (DavWriteResult::Conflict, 412), "{:?}", one.kind);
         assert_eq!(one.card.as_ref().unwrap().raw, Some(card("theirs")));
@@ -1749,7 +1750,7 @@ fn a_lost_answer_is_said_and_the_write_is_not_sent_twice() {
     let before = s.writes();
     let wire = Lossy { server: &s, lose_answer: true, instead: None };
     let writes = vec![write(&s, DavWriteKind::Change, "a.vcf", &card("b")), write(&s, DavWriteKind::Create, "c.vcf", &card("c"))];
-    let out = send(&s, &wire, writes);
+    let out = send_card_writes(&s, &wire, writes);
     assert_eq!((out.written[0].result, out.written[1].result), (DavWriteResult::Unsure, DavWriteResult::NotSent));
     assert_eq!((out.problem, s.writes() - before), (DavProblem::Unreachable, 1));
     // The same of an answer that says nothing for certain.
@@ -1767,23 +1768,23 @@ fn a_lost_answer_is_said_and_the_write_is_not_sent_twice() {
         (408, DavWriteResult::Unsure, DavProblem::ServerErrors),
     ] {
         let wire = Lossy { server: &s, lose_answer: false, instead: Some((status, "/dav/card/owner/")) };
-        let out = send(&s, &wire, vec![write(&s, DavWriteKind::Change, "a.vcf", &card("d"))]);
+        let out = send_card_writes(&s, &wire, vec![write(&s, DavWriteKind::Change, "a.vcf", &card("d"))]);
         assert_eq!((out.written[0].result, out.problem), (result, problem), "{status}");
     }
     let wire = Lossy { server: &s, lose_answer: false, instead: Some((404, "")) };
     let mut create = write(&s, DavWriteKind::Create, "e.vcf", &card("e"));
-    assert_eq!(send(&s, &wire, vec![create.clone()]).written[0].result, DavWriteResult::Refused, "no such address book");
+    assert_eq!(send_card_writes(&s, &wire, vec![create.clone()]).written[0].result, DavWriteResult::Refused, "no such address book");
     // Never away from the homes' origin, nor out of its address book.
     create.href = "https://evil.example/e.vcf".into();
     let mut outside = write(&s, DavWriteKind::Delete, "../work/a.ics", "");
     outside.etag = "\"1\"".into();
     let seen = s.seen().len();
-    let out = send(&s, &s, vec![create, outside]);
+    let out = send_card_writes(&s, &s, vec![create, outside]);
     assert!(out.written.iter().all(|w| w.result == DavWriteResult::Refused));
     assert_eq!(s.seen().len(), seen);
     // Another origin in a redirect gets neither the card nor the password.
     let wire = Lossy { server: &s, lose_answer: false, instead: Some((307, "https://evil.example/a.vcf")) };
-    let out = send(&s, &wire, vec![write(&s, DavWriteKind::Change, "a.vcf", &card("d"))]);
+    let out = send_card_writes(&s, &wire, vec![write(&s, DavWriteKind::Change, "a.vcf", &card("d"))]);
     assert_ne!(out.written[0].result, DavWriteResult::Written);
     assert_eq!(s.body_of("people", "a.vcf").unwrap(), card("b"));
 }
@@ -1835,7 +1836,7 @@ fn what_is_taken_to_be_done_later_is_not_said_to_be_done() {
     s.put_directly("people", "a.vcf", &card("a")).unwrap();
     for kind in [DavWriteKind::Change, DavWriteKind::Delete] {
         let wire = Lossy { server: &s, lose_answer: false, instead: Some((202, "")) };
-        let out = send(&s, &wire, vec![write(&s, kind, "a.vcf", &card("b"))]);
+        let out = send_card_writes(&s, &wire, vec![write(&s, kind, "a.vcf", &card("b"))]);
         let one = &out.written[0];
         assert_eq!((one.result, one.status, one.card.is_none(), out.problem), (DavWriteResult::Unsure, 0, true, DavProblem::None), "{kind:?}");
     }

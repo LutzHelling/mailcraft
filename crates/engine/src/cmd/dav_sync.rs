@@ -39,8 +39,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use mailcraft_model::dav_down::{MAX_ACCOUNT_RESOURCES, MAX_ACCOUNT_TEXT, MAX_CHANGES, MAX_KNOWN, MAX_READ, MAX_RESOURCES};
 use mailcraft_model::remote::{EventChangeKind, EventOp, MAX_EVENT_OPS, MAX_KEY};
 use mailcraft_model::{
-    Calendar, DavAsk, DavAskCollection, DavChange, DavChanges, DavCollectionState, DavDownload, DavKnown, DavListing, DavProblem, DavRead,
-    DavReadState, DavServer, DavUploaded, DavWrite, DavWriteKind, Event, Id, Mailbox, Origin, Rights, origin_of,
+    Calendar, DavAsk, DavAskCollection, DavChange, DavChanges, DavCollectionState, DavDownload, DavEventWrite, DavEventWriteKind, DavKnown,
+    DavListing, DavProblem, DavRead, DavReadState, DavServer, DavUploaded, Event, Id, Mailbox, Origin, Rights, origin_of,
 };
 use serde_json::{Value, json};
 
@@ -156,8 +156,8 @@ fn changes(s: &mut Session, v: &Value) -> CmdResult {
                     } else {
                         series_move_resource(s, account, &collection, change)?
                     };
-                    writes.push(DavWrite {
-                        kind: DavWriteKind::Create,
+                    writes.push(DavEventWrite {
+                        kind: DavEventWriteKind::Create,
                         collection,
                         name: format!("mailcraft-{}", op.token),
                         raw: Some(raw),
@@ -214,11 +214,11 @@ fn changes(s: &mut Session, v: &Value) -> CmdResult {
         )
         .map_err(|error| fail(format!("the calendar resource cannot be safely rewritten ({error:?})")))?;
         let (kind, raw) = match rewritten {
-            Some(raw) => (DavWriteKind::Replace, Some(raw)),
-            None if updates.is_empty() => (DavWriteKind::Delete, None),
+            Some(raw) => (DavEventWriteKind::Replace, Some(raw)),
+            None if updates.is_empty() => (DavEventWriteKind::Delete, None),
             None => return Err(fail("an updated calendar resource no longer contains its event")),
         };
-        writes.push(DavWrite { kind, collection, href, etag, raw, ops, ..Default::default() });
+        writes.push(DavEventWrite { kind, collection, href, etag, raw, ops, ..Default::default() });
     }
 
     let server_id = server.identity(&account_data.email);

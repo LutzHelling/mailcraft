@@ -179,7 +179,7 @@ fn an_event_edit_becomes_a_conditional_resource_write_and_applies_its_receipt() 
     let changes: mailcraft_model::DavChanges = serde_json::from_value(s.run("sync.davChanges", &json!({"account": id})).unwrap()).unwrap();
     assert_eq!(changes.writes.len(), 1);
     let write = &changes.writes[0];
-    assert_eq!(write.kind, mailcraft_model::DavWriteKind::Replace);
+    assert_eq!(write.kind, mailcraft_model::DavEventWriteKind::Replace);
     assert_eq!((write.href.as_str(), write.etag.as_str()), (href.as_str(), "\"1\""));
     let rewritten = write.raw.as_deref().unwrap();
     assert!(rewritten.contains("SUMMARY:Updated"));
@@ -335,7 +335,7 @@ fn deleting_the_last_event_sends_a_conditional_resource_delete() {
 
     let changes: mailcraft_model::DavChanges = serde_json::from_value(s.run("sync.davChanges", &json!({"account": id})).unwrap()).unwrap();
     assert_eq!(changes.writes.len(), 1);
-    assert_eq!(changes.writes[0].kind, mailcraft_model::DavWriteKind::Delete);
+    assert_eq!(changes.writes[0].kind, mailcraft_model::DavEventWriteKind::Delete);
     assert_eq!(changes.writes[0].etag, "\"1\"");
     assert!(changes.writes[0].raw.is_none());
 }
@@ -456,7 +456,7 @@ END:VCALENDAR\r\n";
     let changes: mailcraft_model::DavChanges = serde_json::from_value(s.run("sync.davChanges", &json!({"account": id})).unwrap()).unwrap();
     assert_eq!(changes.writes.len(), 1);
     let create = &changes.writes[0];
-    assert_eq!(create.kind, mailcraft_model::DavWriteKind::Create);
+    assert_eq!(create.kind, mailcraft_model::DavEventWriteKind::Create);
     assert_eq!(create.collection, SIDE_COLLECTION);
     assert_eq!(create.raw.as_deref(), Some(raw), "the destination receives every exception and unknown property unchanged");
 
@@ -488,7 +488,7 @@ END:VCALENDAR\r\n";
     apply(&mut s, id, None, vec![read_in(SIDE_COLLECTION, vec![copied], false, true, "side-token")]);
     let delete: mailcraft_model::DavChanges = serde_json::from_value(s.run("sync.davChanges", &json!({"account": id})).unwrap()).unwrap();
     assert_eq!(delete.writes.len(), 1);
-    assert_eq!(delete.writes[0].kind, mailcraft_model::DavWriteKind::Delete);
+    assert_eq!(delete.writes[0].kind, mailcraft_model::DavEventWriteKind::Delete);
     assert_eq!((delete.writes[0].href.as_str(), delete.writes[0].etag.as_str()), (format!("{COLLECTION}weekly.ics").as_str(), "\"1\""));
 }
 
