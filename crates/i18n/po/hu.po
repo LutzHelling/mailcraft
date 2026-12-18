@@ -20801,6 +20801,16 @@ msgstr "A(z) {account} titkos ügyfélkulcsa nincs tárolva ezen a számítógé
 msgid "The client secret is kept for the settings as they were: enter it again to use it with these, or it is forgotten when you save."
 msgstr "Az ügyféltitok a korábbi beállításokhoz van tárolva: írja be újra, ha ezekkel szeretné használni, különben mentéskor elvész."
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The complete series resource could not be verified. Synchronize the source calendar and try again."
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The complete series resource is unavailable. Synchronize the source calendar and try again."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
@@ -20934,6 +20944,11 @@ msgid "The deletion of {n} event had been sent to its calendar server before it 
 msgid_plural "The deletions of {n} events had been sent to their calendar server before they were undone: those it took are gone."
 msgstr[0] "{n} esemény törlése már el volt küldve a naptárkiszolgálónak, mielőtt visszavonták: ha a kiszolgáló végrehajtotta, az esemény eltűnt."
 msgstr[1] "{n} esemény törlése már el volt küldve a naptárkiszolgálónak, mielőtt visszavonták: amelyeket törölt, eltűntek."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The destination calendar is no longer available."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs
@@ -21560,6 +21575,16 @@ msgstr "A szervező megváltoztatta ezt a találkozót."
 #, fuzzy
 msgid "The organizer of this meeting doesn't take proposals of another time."
 msgstr "A találkozó szervezője nem fogad el más időpontot."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The original calendar resource for this series has changed."
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The original calendar resource for this series is no longer available."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -22414,6 +22439,11 @@ msgstr "A signer kulcsát a tulajdonosa visszavonta."
 #, fuzzy
 msgid "The smartcard {token} needs its PIN to add a Digital signature or open an Encrypted message."
 msgstr "A(z) {token} intelligens kártyának szüksége van a PIN-kódjára digitális aláírás hozzáadásához vagy titkosított levél megnyitásához."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The source calendar is no longer available."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/view_source.rs
@@ -23834,6 +23864,11 @@ msgstr "Ez a jelentés túl hosszú ahhoz, hogy elküldjük: lerövidítse az Ö
 #, fuzzy
 msgid "This rule can't be kept on the server: {why}. It runs on this computer, while MailCraft is open."
 msgstr "Ez a szabály nem tartható a szerveren: {why}. Ezen a számítógépen fut, amíg MailCraft nyitva van."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "This series cannot be moved safely between these calendars."
+msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs

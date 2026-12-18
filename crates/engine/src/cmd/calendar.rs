@@ -46,7 +46,7 @@ fn own_specs() -> Vec<CommandSpec> {
         CommandSpec::new("calendar.new", "New Appointment", "Home › New", new).key("Mod+Shift+A").params(EVENT),
         CommandSpec::new("calendar.newMeeting", "New Meeting", "Home › New", new_meeting).key("Mod+Shift+Q").params(EVENT),
         CommandSpec::new("calendar.edit", "Edit Event", "Appointment", edit)
-            .params(r#"{"id"?: number, …the fields of calendar.new; "recurrence": null ends a series; for an event that repeats: "scope"?: "series" (default) | "occurrence" with "occurrence"?: "YYYY-MM-DD" (default: the selected day) — one occurrence becomes an event of its own, changed by as much as the fields change the series (a start an hour later is that occurrence an hour later); "send"?: true is required when the change makes the account's server write to the people invited. "calendar" moves it: an event of this computer's into any calendar, and an appointment that an account's server keeps into another calendar of the same account (made there, then deleted where it was: the answer says "moved": true); a meeting, a series and an item with files attached stay where they are, and the refusal says why}"#)
+            .params(r#"{"id"?: number, …the fields of calendar.new; "recurrence": null ends a series; for an event that repeats: "scope"?: "series" (default) | "occurrence" with "occurrence"?: "YYYY-MM-DD" (default: the selected day) — one occurrence becomes an event of its own, changed by as much as the fields change the series (a start an hour later is that occurrence an hour later); "send"?: true is required when the change makes the account's server write to the people invited. "calendar" moves it: an event of this computer's into any calendar, and an appointment that an account's server keeps into another calendar of the same account (made there, then deleted where it was: the answer says "moved": true); a complete CalDAV series may move between writable calendars of its own account; a meeting and an item with files attached stay where they are, and the refusal says why}"#)
             .selection(needs_event),
         CommandSpec::new("calendar.move", "Move Event", "Appointment", move_event)
             .params(r#"{"start": "YYYY-MM-DDTHH:MM", "end"?: same (default: keep the length), "id"?: number, "scope"?: "series" | "occurrence", "occurrence"?: "YYYY-MM-DD" — as for calendar.edit: with "occurrence", `start` is where the series would start, and that one occurrence moves by as much, "send"?: true (required for a meeting the owner organizes on a server: the people invited are sent the update)}"#)
@@ -122,6 +122,18 @@ fn changing(s: &Session, v: &Value) -> Result<Event, CmdError> {
     Ok(e)
 }
 
+fn changing_for_edit(s: &Session, v: &Value) -> Result<Event, CmdError> {
+    let id = target(s, v)?;
+    let e = s.mailbox.event(id).cloned().ok_or_else(|| fail("the event is gone"))?;
+    let moving_series = matches!(part(s, &e, v)?, Part::Series)
+        && p::id(v, "calendar").is_some_and(|calendar| calendar != e.calendar)
+        && e.recurrence.is_some()
+        && remote::dav_addable(&s.mailbox, e.calendar);
+    may_alter_with(s, &e, !moving_series)?;
+    document_kept(s, &e, false)?;
+    Ok(e)
+}
+
 /// A calendar server's event is changed in the document the server sent (#209 D6): without that
 /// document kept here (no mailbox file, too large, let go of for room, or cleared), a change could
 /// never go up, so it is refused, and the document asked for with the next read. One just made here, waiting for the read that brings its document
@@ -149,13 +161,19 @@ pub(super) fn document_kept(s: &Session, e: &Event, deleting: bool) -> Result<()
 /// may only read, and for one in a copy of a calendar on the web (#209). What [`changing`] asks of
 /// one event and a batch asks of each of its items (`selection`), so that the two can't differ.
 pub fn may_alter(s: &Session, e: &Event) -> Result<(), CmdError> {
+    may_alter_with(s, e, true)
+}
+
+fn may_alter_with(s: &Session, e: &Event, check_dav_shape: bool) -> Result<(), CmdError> {
     // (A copy of a calendar on the web is read here, as one the account may only read is.)
     if kept_by(s, e).is_some() || s.mailbox.calendar(e.calendar).is_some_and(|c| c.is_subscribed()) {
         // (A calendar server's event is checked for what may change when it is noted.)
         remote::writable_for_new(s, e.calendar)?;
         if remote::dav_addable(&s.mailbox, e.calendar) && !e.origin.id.is_empty() {
             remote::dav_changeable(e, e)?;
-            remote::dav_shown(s, e)?;
+            if check_dav_shape {
+                remote::dav_shown(s, e)?;
+            }
         }
     }
     Ok(())
@@ -887,7 +905,7 @@ fn spell_categories(s: &mut Session, v: &Value, e: &mut Event, before: &Event) -
 }
 
 fn edit(s: &mut Session, v: &Value) -> CmdResult {
-    let before = changing(s, v)?;
+    let before = changing_for_edit(s, v)?;
     let id = before.id;
     let one = part(s, &before, v)?;
     let mut e = edited(s, &before, v, one)?;
@@ -901,7 +919,7 @@ fn edit(s: &mut Session, v: &Value) -> CmdResult {
     days_follow(s, &before, &mut e, v.get("recurrence").is_none());
     let kept = kept_by(s, &before);
     let moved = e.calendar != before.calendar;
-    if moved && remote::dav_addable(&s.mailbox, before.calendar) && !before.origin.id.is_empty() {
+    if moved && remote::dav_addable(&s.mailbox, before.calendar) && !before.origin.id.is_empty() && before.recurrence.is_none() {
         return Err(fail("An appointment on a calendar server can't be moved to another calendar from here yet."));
     }
     let mut send = false;

@@ -154,6 +154,15 @@ fn take_created(s: &mut Session, account: Id, created: &[DavCreated], offset_at:
                 let twin = s.mailbox.events.values().any(|e| e.id != id && e.calendar == calendar && e.origin.id == answer.href);
                 // (There already: made from one of the tries whose answer was lost.)
                 let tried = s.mailbox.event_changes.iter().find(|c| creating(c)).map(|c| c.tried.clone()).unwrap_or_default();
+                let move_change = (!twin)
+                    .then(|| {
+                        s.mailbox
+                            .event_changes
+                            .iter()
+                            .find(|c| creating(c) && !c.replaces.is_empty() && c.base.as_deref().is_some_and(|base| base.recurrence.is_some()))
+                            .cloned()
+                    })
+                    .flatten();
                 s.mailbox.event_changes.retain(|c| !creating(c));
                 if twin {
                     let _ = s.mailbox.remove_event(id);
@@ -164,6 +173,20 @@ fn take_created(s: &mut Session, account: Id, created: &[DavCreated], offset_at:
                     let origin = e.origin.clone();
                     // Changed while it was on its way: that change goes up too, over what was sent.
                     changed_while_out(s, account, id, origin, offset_at, (answer.outcome == DavPut::Exists).then_some(tried));
+                }
+                if let Some(move_change) = move_change
+                    && let Some(base) = move_change.base.filter(|base| base.origin.account == account)
+                {
+                    s.mailbox.event_changes.push(EventChange {
+                        account,
+                        kind: EventChangeKind::Delete,
+                        event: id,
+                        remote: move_change.replaces,
+                        base: Some(base),
+                        moved: answer.href.clone(),
+                        copy_account: account,
+                        ..Default::default()
+                    });
                 }
                 took.sent += 1;
                 took.told = true;
@@ -298,6 +321,9 @@ fn deletes(s: &Session, account: Id, collections: &[DavAskCollection]) -> Vec<Da
             break;
         }
         let Some(base) = change.base.as_deref() else { continue };
+        if base.recurrence.is_some() && change.copy_account == account && !copied_series_matches(s, account, change) {
+            continue;
+        }
         let Some(collection) = collections.iter().find(|c| within(&c.href, &change.remote)) else { continue };
         if base.origin.change_key.is_empty() || base.origin.id != change.remote {
             continue;
@@ -305,6 +331,25 @@ fn deletes(s: &Session, account: Id, collections: &[DavAskCollection]) -> Vec<Da
         out.push(DavDelete { collection: collection.href.clone(), href: change.remote.clone(), etag: base.origin.change_key.clone() });
     }
     out
+}
+
+fn copied_series_matches(s: &Session, account: Id, change: &EventChange) -> bool {
+    let Some(file) = s.path.as_deref() else { return false };
+    let Some(base) =
+        change.base.as_deref().filter(|base| base.origin.account == account && base.origin.id == change.remote && !base.origin.change_key.is_empty())
+    else {
+        return false;
+    };
+    let Some(copy) = s
+        .mailbox
+        .event(change.event)
+        .filter(|copy| copy.origin.account == account && copy.origin.id == change.moved && !copy.origin.change_key.is_empty())
+    else {
+        return false;
+    };
+    let Some(original) = raw::read(file, account, &change.remote, &base.origin.change_key) else { return false };
+    let Some(copied) = raw::read(file, account, &copy.origin.id, &copy.origin.change_key) else { return false };
+    original == copied && mailcraft_ical::copy_series_resource(&copied, base).is_some()
 }
 
 /// The events of the account's calendar servers changed here (#209 D6), each as the server's own
@@ -795,7 +840,7 @@ fn take_deleted(s: &mut Session, account: Id, deleted: &[DavDeleted], took: &mut
 /// The events made here in the account's CalDAV calendars that are due to go to its server (#209
 /// D6), each as the document to put: [`MAX_EVENT_OPS`] at most, oldest first. Only into a
 /// collection the request names and new events may go into ([`super::remote::dav_addable`]).
-fn creates(s: &Session, account: Id, collections: &[DavAskCollection]) -> Vec<DavCreate> {
+fn creates(s: &Session, account: Id, collections: &[DavAskCollection]) -> Result<Vec<DavCreate>, CmdError> {
     let now = s.now();
     let mb = &s.mailbox;
     let mut out = Vec::new();
@@ -808,11 +853,19 @@ fn creates(s: &Session, account: Id, collections: &[DavAskCollection]) -> Vec<Da
         if !collections.iter().any(|c| c.href == calendar.origin.id) || !super::remote::dav_addable(mb, calendar.id) {
             continue;
         }
-        let opts = mailcraft_ical::WriteOptions { method: String::new(), now };
-        let body = mailcraft_ical::write_in(&[event], &[], &opts, Some(s.zone()));
+        let body = if !change.replaces.is_empty() && change.base.as_deref().is_some_and(|base| base.recurrence.is_some()) {
+            let before = change.base.as_deref().ok_or_else(|| fail("The original calendar resource for this series is no longer available."))?;
+            if change.replaces != before.origin.id {
+                return Err(fail("The original calendar resource for this series has changed."));
+            }
+            series_move_resource(s, account, before, calendar.id)?
+        } else {
+            let opts = mailcraft_ical::WriteOptions { method: String::new(), now };
+            mailcraft_ical::write_in(&[event], &[], &opts, Some(s.zone()))
+        };
         out.push(DavCreate { event: event.id, collection: calendar.origin.id.clone(), name: change.token.clone(), body });
     }
-    out
+    Ok(out)
 }
 
 fn changes(_: &mut Session, _: &Value) -> CmdResult {
@@ -952,6 +1005,52 @@ pub(crate) fn resource_of(key: &str) -> &str {
     key.split('#').next().unwrap_or(key)
 }
 
+/// Whether a whole CalDAV series may be moved and its complete source resource is available.
+pub(crate) fn check_series_move(s: &Session, before: &Event, target: Id) -> Result<(), CmdError> {
+    series_move_resource(s, before.origin.account, before, target).map(|_| ())
+}
+
+fn series_move_resource(s: &Session, account: Id, before: &Event, target: Id) -> Result<String, CmdError> {
+    let source_calendar = s.mailbox.calendar(before.calendar).ok_or_else(|| fail("The source calendar is no longer available."))?;
+    let target_calendar = s.mailbox.calendar(target).ok_or_else(|| fail("The destination calendar is no longer available."))?;
+    let raw = || fail("The complete series resource is unavailable. Synchronize the source calendar and try again.");
+    let event_matches = s.mailbox.event(before.id).is_some_and(|event| {
+        if event == before {
+            return true;
+        }
+        if event.calendar != target {
+            return false;
+        }
+        // A pending move has changed the calendar and cleared the DAV origin, but nothing else.
+        let mut original = event.clone();
+        original.calendar = before.calendar;
+        original.origin = before.origin.clone();
+        original == *before
+    });
+    if !s.dav_writes_on()
+        || before.recurrence.is_none()
+        || before.uid.is_empty()
+        || !before.origin.series.is_empty()
+        || before.origin.occurrence.is_some()
+        || before.origin.account != account
+        || account == 0
+        || source_calendar.origin.account != account
+        || target_calendar.origin.account != account
+        || source_calendar.id == target_calendar.id
+        || !super::remote::dav_addable(&s.mailbox, target_calendar.id)
+        || before.origin.id.is_empty()
+        || !within(&source_calendar.origin.id, resource_of(&before.origin.id))
+        || !event_matches
+    {
+        return Err(fail("This series cannot be moved safely between these calendars."));
+    }
+    super::remote::writable_for_new(s, source_calendar.id)?;
+    let path = s.path.as_deref().ok_or_else(raw)?;
+    let document = crate::dav_raw::read(path, account, resource_of(&before.origin.id), &before.origin.change_key).ok_or_else(raw)?;
+    mailcraft_ical::copy_series_resource(&document, before)
+        .ok_or_else(|| fail("The complete series resource could not be verified. Synchronize the source calendar and try again."))
+}
+
 // ---- asking ---------------------------------------------------------------------------------
 
 fn request(s: &mut Session, v: &Value) -> CmdResult {
@@ -1055,7 +1154,7 @@ fn request(s: &mut Session, v: &Value) -> CmdResult {
     }
     // (What waits from a session that sent changes goes on waiting in one that doesn't.)
     let (creates, deletes, updates) = if s.dav_writes_on() {
-        (creates(s, account.id, &collections), deletes(s, account.id, &collections), updates(s, account.id, &collections))
+        (creates(s, account.id, &collections)?, deletes(s, account.id, &collections), updates(s, account.id, &collections))
     } else {
         Default::default()
     };
@@ -1428,7 +1527,15 @@ fn take_in(s: &mut Session, download: &DavDownload) -> Result<Took, CmdError> {
         .values()
         .filter(|e| calendars.contains(&e.calendar) && e.origin.account == account && !e.origin.id.is_empty())
         .fold(Room::default(), |r, e| Room { total: r.total.saturating_add(1), text: r.text.saturating_add(text_size(e)) });
-    let pending: HashSet<Id> = s.mailbox.event_changes.iter().map(|c| c.event).collect();
+    let pending: HashSet<Id> = s
+        .mailbox
+        .event_changes
+        .iter()
+        .filter(|c| {
+            !(c.kind == EventChangeKind::Delete && c.copy_account == account && c.base.as_deref().is_some_and(|base| base.recurrence.is_some()))
+        })
+        .map(|c| c.event)
+        .collect();
     let mut reads = 0usize;
     let mut done: HashSet<&str> = HashSet::new();
     for read in &download.collections {

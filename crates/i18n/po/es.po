@@ -20808,6 +20808,16 @@ msgstr "El secreto de cliente de {account} no está guardado en este equipo: vue
 msgid "The client secret is kept for the settings as they were: enter it again to use it with these, or it is forgotten when you save."
 msgstr "El secreto de cliente se guarda para la configuración anterior: escríbalo de nuevo para usarlo con esta; si no, se olvidará al guardar."
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The complete series resource could not be verified. Synchronize the source calendar and try again."
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The complete series resource is unavailable. Synchronize the source calendar and try again."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
@@ -20941,6 +20951,11 @@ msgid "The deletion of {n} event had been sent to its calendar server before it 
 msgid_plural "The deletions of {n} events had been sent to their calendar server before they were undone: those it took are gone."
 msgstr[0] "La eliminación de {n} evento se había enviado a su servidor de calendario antes de deshacerla: si el servidor la aceptó, el evento ya no existe."
 msgstr[1] "Las eliminaciones de {n} eventos se habían enviado a su servidor de calendario antes de deshacerlas: los que eliminó ya no existen."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The destination calendar is no longer available."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs
@@ -21567,6 +21582,16 @@ msgstr "El organizador ha cambiado esta reunión."
 #, fuzzy
 msgid "The organizer of this meeting doesn't take proposals of another time."
 msgstr "El organizador de esta reunión no admite propuestas de otra hora."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The original calendar resource for this series has changed."
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The original calendar resource for this series is no longer available."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -22420,6 +22445,11 @@ msgstr "Su propietario revocó la clave del firmante."
 #, fuzzy
 msgid "The smartcard {token} needs its PIN to add a Digital signature or open an Encrypted message."
 msgstr "La tarjeta inteligente {token} necesita su PIN para añadir una firma digital o abrir un mensaje cifrado."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The source calendar is no longer available."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/view_source.rs
@@ -23840,6 +23870,11 @@ msgstr "Este informe es demasiado largo para enviarlo: acorte lo que escribió o
 #, fuzzy
 msgid "This rule can't be kept on the server: {why}. It runs on this computer, while MailCraft is open."
 msgstr "Esta regla no se puede guardar en el servidor: {why}. Se ejecuta en este equipo, mientras MailCraft está abierto."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "This series cannot be moved safely between these calendars."
+msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs

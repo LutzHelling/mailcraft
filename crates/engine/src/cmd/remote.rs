@@ -2047,6 +2047,7 @@ fn created(
             let (remote, id) = (event.origin.id.clone(), event.id);
             let made = mailbox.event_changes.remove(at);
             let send = made.send;
+            let copied_whole_series = !made.replaces.is_empty() && made.base.as_deref().is_some_and(|base| base.recurrence.is_some());
             // The server said so: the downloads that follow are to show it.
             expect(
                 mailbox,
@@ -2066,8 +2067,11 @@ fn created(
             // the copy now, and the original is to go (once the copy is seen there:
             // [`waits_for_copy`]).
             finish_move(mailbox, account, id, made, &remote);
-            // A series made here with days left out: the server has it whole so far.
-            skip_days_there(mailbox, account, id, offset_at);
+            // A copied CalDAV resource already carries its own skipped days and changed
+            // occurrences; newly made series need those exceptions sent separately.
+            if !copied_whole_series {
+                skip_days_there(mailbox, account, id, offset_at);
+            }
             if more {
                 // (With the owner's yes to the mail it makes, when that was given: a change to a
                 // meeting that isn't on the server yet is asked about like any other.)
@@ -2291,10 +2295,10 @@ pub(crate) fn note_forward(
     Ok(())
 }
 
-/// An appointment that a server keeps (`before`, as it was) was put into another calendar of
-/// the same account; it is the event `id` here still. A server has no way of moving an event
-/// from one calendar to another, so it is made anew in the calendar it is in now, and the
-/// original is deleted once that has gone through and the copy has been seen there
+/// An appointment, or a complete CalDAV series, that a server keeps (`before`, as it was) was
+/// put into another calendar of the same account; it is the event `id` here still. A server has
+/// no way of moving an event from one calendar to another, so it is made anew in the calendar it
+/// is in now, and the original is deleted once that has gone through and the copy has been seen there
 /// ([`finish_move`], [`waits_for_copy`]); should either step be refused, or the copy not be
 /// there after all, it is put back as it was ([`move_refused`], [`take_back_copy`],
 /// [`move_not_seen`]). Until then a download leaves the original out.
@@ -2305,10 +2309,15 @@ pub(crate) fn note_moved(s: &mut Session, id: Id, before: &Event) -> Result<(), 
     // shared mailbox's say, when the appointment goes across.
     let target = s.mailbox.event(id).and_then(|event| s.mailbox.calendar(event.calendar)).map(|calendar| calendar.origin.account);
     let account = target.filter(|account| *account != 0).unwrap_or(before.origin.account);
+    let keep_series_uid = before.recurrence.is_some()
+        && target == Some(before.origin.account)
+        && s.mailbox.account(before.origin.account).is_some_and(|account| account.dav.is_some());
     let event = s.mailbox.event_mut(id)?;
     // A new event as far as the server goes, with a name of its own to come.
     event.origin = Origin { account, ..Default::default() };
-    event.uid.clear();
+    if !keep_series_uid {
+        event.uid.clear();
+    }
     s.mailbox.event_changes.push(EventChange {
         account,
         kind: EventChangeKind::Create,
@@ -2321,8 +2330,8 @@ pub(crate) fn note_moved(s: &mut Session, id: Id, before: &Event) -> Result<(), 
     Ok(())
 }
 
-/// The server has made the copy of an appointment that was moved to another calendar (`noted`
-/// is the note of making it, `copy` what the server calls it): now the original goes.
+/// The server has made the copy of an item moved to another calendar (`noted` is the note of
+/// making it, `copy` what the server calls it): now the original goes.
 fn finish_move(mailbox: &mut Mailbox, account: Id, id: Id, noted: EventChange, copy: &str) {
     if noted.replaces.is_empty() {
         return;

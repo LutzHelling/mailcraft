@@ -20835,6 +20835,16 @@ msgstr "סוד הלקוח של {account} אינו שמור במחשב זה: יש
 msgid "The client secret is kept for the settings as they were: enter it again to use it with these, or it is forgotten when you save."
 msgstr "סוד הלקוח נשמר עבור ההגדרות כפי שהיו: יש להזין אותו שוב כדי להשתמש בו עם הגדרות אלה, אחרת הוא יישכח בעת השמירה."
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The complete series resource could not be verified. Synchronize the source calendar and try again."
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The complete series resource is unavailable. Synchronize the source calendar and try again."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
@@ -20968,6 +20978,11 @@ msgid "The deletion of {n} event had been sent to its calendar server before it 
 msgid_plural "The deletions of {n} events had been sent to their calendar server before they were undone: those it took are gone."
 msgstr[0] "המחיקה של אירוע {n} כבר נשלחה לשרת היומן לפני שבוטלה: אם השרת ביצע אותה, האירוע איננו."
 msgstr[1] "המחיקות של {n} אירועים כבר נשלחו לשרת היומן לפני שבוטלו: אלה שהשרת מחק אינם."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The destination calendar is no longer available."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs
@@ -21594,6 +21609,16 @@ msgstr "המארגן שינה פגישה זו."
 #, fuzzy
 msgid "The organizer of this meeting doesn't take proposals of another time."
 msgstr "המארגן של פגישה זו אינו מקבל הצעות למועד אחר."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The original calendar resource for this series has changed."
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The original calendar resource for this series is no longer available."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -22448,6 +22473,11 @@ msgstr "מפתח החותם נשלל על ידי בעליו."
 #, fuzzy
 msgid "The smartcard {token} needs its PIN to add a Digital signature or open an Encrypted message."
 msgstr "הכרטיס החכם {token} צריך את ה-PIN שלו כדי להוסיף חתימה דיגיטלית או לפתוח הודעה מוצפנת."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The source calendar is no longer available."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/view_source.rs
@@ -23868,6 +23898,11 @@ msgstr "דוח זה ארוך מדי לשליחה: יש לקצר את הטקסט,
 #, fuzzy
 msgid "This rule can't be kept on the server: {why}. It runs on this computer, while MailCraft is open."
 msgstr "אי אפשר לשמור כלל זה בשרת: {why}. הוא פועל במחשב זה בזמן ש־MailCraft פתוח."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "This series cannot be moved safely between these calendars."
+msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs

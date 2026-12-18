@@ -6,7 +6,7 @@ use mailcraft_model::{Address, Attendee, Event, Freq, Importance, Recurrence, Re
 use mailcraft_time::{DAY, Date, DateTime, Weekday};
 use proptest::prelude::*;
 
-use crate::{IcsFile, WriteOptions, parse, write};
+use crate::{IcsFile, WriteOptions, copy_series_resource, parse, write};
 
 fn d(y: i32, m: u8, day: u8) -> Date {
     Date::new(y, m, day).unwrap()
@@ -35,6 +35,21 @@ fn round_trip(events: &[Event], tasks: &[Task]) -> IcsFile {
     let text = write(&events.iter().collect::<Vec<_>>(), &tasks.iter().collect::<Vec<_>>(), &options());
     // Whatever the local zone is, what this crate writes doesn't depend on it.
     parse(&text, &|ts| if ts % 2 == 0 { -480 } else { 345 })
+}
+
+#[test]
+fn copying_a_series_requires_one_complete_resource_for_its_uid() {
+    let event = Event { uid: "weekly@example.org".into(), recurrence: Some(Recurrence::every(Freq::Weekly)), ..Default::default() };
+    let raw = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:weekly@example.org\r\nDTSTART:20261102T100000Z\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nUID:weekly@example.org\r\nRECURRENCE-ID:20261109T100000Z\r\nDTSTART:20261109T120000Z\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    assert_eq!(copy_series_resource(raw, &event).as_deref(), Some(raw));
+
+    let other_uid = raw.replace("weekly@example.org", "other@example.org");
+    assert!(copy_series_resource(&other_uid, &event).is_none());
+    let duplicate_master = raw.replace(
+        "END:VCALENDAR",
+        "BEGIN:VEVENT\r\nUID:weekly@example.org\r\nDTSTART:20261102T100000Z\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nEND:VEVENT\r\nEND:VCALENDAR",
+    );
+    assert!(copy_series_resource(&duplicate_master, &event).is_none());
 }
 
 fn sample_events() -> Vec<Event> {

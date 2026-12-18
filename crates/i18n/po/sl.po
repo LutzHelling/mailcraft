@@ -20910,6 +20910,16 @@ msgstr "Skrivnost odjemalca za {account} ni shranjena na tem računalniku: znova
 msgid "The client secret is kept for the settings as they were: enter it again to use it with these, or it is forgotten when you save."
 msgstr "Skrivnost odjemalca je shranjena za prejšnje nastavitve: znova jo vnesite, če jo želite uporabiti s temi, sicer bo ob shranjevanju pozabljena."
 
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The complete series resource could not be verified. Synchronize the source calendar and try again."
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The complete series resource is unavailable. Synchronize the source calendar and try again."
+msgstr ""
+
 #. interface
 #: crates/ui-egui/src/account_setup.rs
 #, fuzzy
@@ -21045,6 +21055,11 @@ msgstr[0] "Izbris {n} dogodka je bil poslan koledarskemu strežniku, preden je b
 msgstr[1] "Izbrisi {n} dogodkov so bili poslani koledarskemu strežniku, preden so bili razveljavljeni: tistih, ki jih je izbrisal, ni več."
 msgstr[2] "Izbrisi {n} dogodkov so bili poslani koledarskemu strežniku, preden so bili razveljavljeni: tistih, ki jih je izbrisal, ni več."
 msgstr[3] "Izbrisi {n} dogodkov so bili poslani koledarskemu strežniku, preden so bili razveljavljeni: tistih, ki jih je izbrisal, ni več."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The destination calendar is no longer available."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/report_problem.rs
@@ -21673,6 +21688,16 @@ msgstr "Organizator je spremenil to srečanje."
 #, fuzzy
 msgid "The organizer of this meeting doesn't take proposals of another time."
 msgstr "Organizator tega srečanja ne sprejema predlogov drugega termina."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The original calendar resource for this series has changed."
+msgstr ""
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The original calendar resource for this series is no longer available."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/account_setup.rs
@@ -22541,6 +22566,11 @@ msgstr "Ključ podpisnika je preklical njegov lastnik."
 #, fuzzy
 msgid "The smartcard {token} needs its PIN to add a Digital signature or open an Encrypted message."
 msgstr "Pametna kartica {token} potrebuje svoj PIN, da doda digitalni podpis ali odpre šifrirano sporočilo."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "The source calendar is no longer available."
+msgstr ""
 
 #. interface
 #: crates/ui-egui/src/view_source.rs
@@ -23983,6 +24013,11 @@ msgstr "To poročilo je predolgo za pošiljanje: skrajšajte, kar ste napisali, 
 #, fuzzy
 msgid "This rule can't be kept on the server: {why}. It runs on this computer, while MailCraft is open."
 msgstr "Tega pravila ni mogoče hraniti na strežniku: {why}. Izvaja se v tem računalniku, ko je MailCraft odprt."
+
+#. what a command says
+#: crates/engine/src/cmd/dav_sync.rs
+msgid "This series cannot be moved safely between these calendars."
+msgstr ""
 
 #. what a command says
 #: crates/engine/src/cmd/calendar.rs

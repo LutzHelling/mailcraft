@@ -120,12 +120,13 @@ fn mailbox_of(c: &Calendar) -> (Id, Option<String>) {
 }
 
 /// Whether an event that an account's server keeps (`before`) may go into the calendar `e`
-/// names: an appointment, into another calendar of the same account, or (#70) of a shared
-/// mailbox's or of one opened by address, which the owner may edit. The server has no way of
-/// moving an event, so it is made again there and the original deleted once the copy is there
-/// (in a mailbox that is not the same, only an appointment: a meeting would send cancellations
-/// and break its replies); what would not arrive whole, or would write to other people on the
-/// way, stays where it is and is told why.
+/// names: an appointment, or a complete CalDAV series whose cached resource can be copied, into
+/// another calendar of the same account; an appointment may also go into a shared mailbox's or
+/// one opened by address, which the owner may edit. The server has no way of moving an event, so
+/// it is made again there and the original deleted once the copy is there (in a mailbox that is
+/// not the same, only an appointment: a meeting would send cancellations and break its replies);
+/// what would not arrive whole, or would write to other people on the way, stays where it is and
+/// is told why.
 pub(super) fn movable(s: &Session, before: &Event, e: &Event, who: &str) -> Result<(), CmdError> {
     let target = s.mailbox.calendar(e.calendar).ok_or_else(|| fail("the calendar is gone"))?;
     if remote::keeper(&s.mailbox, &target.origin).is_none() {
@@ -134,8 +135,8 @@ pub(super) fn movable(s: &Session, before: &Event, e: &Event, who: &str) -> Resu
             who
         ));
     }
-    remote::writable(&s.mailbox, target.id)?;
-    remote::writable(&s.mailbox, before.calendar)?;
+    remote::writable_for_new(s, target.id)?;
+    remote::writable_for_new(s, before.calendar)?;
     let across = s.mailbox.calendar(before.calendar).is_none_or(|from| mailbox_of(from) != mailbox_of(target));
     if across && (before.origin.guest || !before.attendees.is_empty() || !e.attendees.is_empty()) {
         return Err(fail(
@@ -154,9 +155,17 @@ pub(super) fn movable(s: &Session, before: &Event, e: &Event, who: &str) -> Resu
         return Err(fail("One occurrence of a series can't be in another calendar than the rest of the series."));
     }
     if before.recurrence.is_some() || e.recurrence.is_some() {
-        return Err(fail(
-            "A series that the account's server keeps can't be moved to another calendar from here: the server has no way of moving one, and days of it that were changed on their own could be lost in making it again.",
-        ));
+        let mut unchanged = e.clone();
+        unchanged.calendar = before.calendar;
+        let same_dav_account = before.origin.account == target.origin.account
+            && before.origin.account != 0
+            && s.mailbox.account(before.origin.account).is_some_and(|account| account.dav.is_some());
+        if !same_dav_account || before.recurrence != e.recurrence || unchanged != *before {
+            return Err(fail(
+                "A series that the account's server keeps can't be moved to another calendar from here: the server has no way of moving one, and days of it that were changed on their own could be lost in making it again.",
+            ));
+        }
+        crate::cmd::dav_sync::check_series_move(s, before, target.id)?;
     }
     if before.has_attachments {
         return Err(fail(

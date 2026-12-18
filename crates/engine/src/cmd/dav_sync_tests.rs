@@ -10,6 +10,7 @@ use serde_json::{Value, json};
 use crate::Session;
 
 pub(super) const COLLECTION: &str = "https://dav.example.org/cal/ada/work/";
+const SIDE_COLLECTION: &str = "https://dav.example.org/cal/ada/side/";
 
 fn session() -> (Session, Id) {
     let mut s = Session::empty();
@@ -46,12 +47,27 @@ pub(super) fn listing() -> DavListing {
     }
 }
 
+fn listing_with_side() -> DavListing {
+    let mut listing = listing();
+    listing.calendars.push(mailcraft_model::DavCalendar {
+        href: SIDE_COLLECTION.into(),
+        name: "Side".into(),
+        read_only: false,
+        ..Default::default()
+    });
+    listing
+}
+
 /// A read: with `listed`, of a whole listing of the collection (what isn't among `changes` is
 /// gone), else of changes alone.
 pub(super) fn read(changes: Vec<DavChange>, listed: bool, complete: bool, token: &str) -> DavRead {
+    read_in(COLLECTION, changes, listed, complete, token)
+}
+
+fn read_in(href: &str, changes: Vec<DavChange>, listed: bool, complete: bool, token: &str) -> DavRead {
     let members = listed.then(|| changes.iter().filter(|c| !c.gone).map(|c| c.href.clone()).collect());
     DavRead {
-        href: COLLECTION.into(),
+        href: href.into(),
         state: DavReadState::Read,
         complete,
         sync_token: token.into(),
@@ -208,6 +224,100 @@ fn a_series_with_changed_and_skipped_occurrences_is_shown_right() {
     let said = apply(&mut s, id, None, vec![read(vec![change("s.ics", "\"3\"", plain)], false, true, "t")]);
     assert_eq!(said["removed"], 1);
     assert_eq!(titles(&s), vec!["Standup"]);
+}
+
+#[test]
+fn moving_a_caldav_series_copies_its_complete_resource_before_deleting_the_source() {
+    let mailbox_file = tempfile::NamedTempFile::new().unwrap();
+    let (mut s, id) = session();
+    s.path = Some(mailbox_file.path().to_path_buf());
+    let raw = "BEGIN:VCALENDAR\r\n\
+VERSION:2.0\r\n\
+X-CALENDAR-EXTENSION:preserve\r\n\
+BEGIN:VEVENT\r\n\
+UID:weekly@example.org\r\n\
+DTSTART:20261102T100000Z\r\n\
+DTEND:20261102T110000Z\r\n\
+RRULE:FREQ=WEEKLY;COUNT=4\r\n\
+EXDATE:20261116T100000Z\r\n\
+SUMMARY:Standup\r\n\
+X-VENDOR-PROPERTY:preserve\r\n\
+END:VEVENT\r\n\
+BEGIN:VEVENT\r\n\
+UID:weekly@example.org\r\n\
+RECURRENCE-ID:20261109T100000Z\r\n\
+DTSTART:20261109T120000Z\r\n\
+DTEND:20261109T130000Z\r\n\
+SUMMARY:Moved occurrence\r\n\
+X-EXCEPTION-PROPERTY:preserve\r\n\
+END:VEVENT\r\n\
+END:VCALENDAR\r\n";
+    apply(
+        &mut s,
+        id,
+        Some(listing_with_side()),
+        vec![read(vec![change("weekly.ics", "\"1\"", raw)], true, true, ""), read_in(SIDE_COLLECTION, vec![], true, true, "side-token")],
+    );
+    let series = s.mailbox.events.values().find(|event| event.title == "Standup").unwrap().clone();
+    let side = s.mailbox.calendars.iter().find(|calendar| calendar.origin.id == SIDE_COLLECTION).unwrap().id;
+
+    assert!(s.run("calendar.edit", &json!({"id": series.id, "title": "Changed"})).is_err());
+    assert_eq!(s.mailbox.event(series.id).unwrap().title, "Standup", "ordinary edits still refuse an unshown resource");
+    s.run("calendar.edit", &json!({"id": series.id, "calendar": side})).unwrap();
+    assert_eq!(s.mailbox.event(series.id).unwrap().uid, series.uid, "a copied series keeps its original UID");
+    let ask = s.run("sync.davRequest", &json!({"account": id})).unwrap();
+    assert_eq!(ask["ask"]["creates"][0]["collection"], SIDE_COLLECTION);
+    assert_eq!(ask["ask"]["creates"][0]["body"], raw, "the destination receives every exception and unknown property unchanged");
+    assert!(ask["ask"]["deletes"].as_array().unwrap().is_empty(), "the source stays until the copy is seen");
+
+    let copy_href = format!("{SIDE_COLLECTION}copied.ics");
+    let created = mailcraft_model::DavDownload {
+        account: id,
+        email: "ada@example.org".into(),
+        server: server_of(&s, id),
+        generation: s.dav_generation.get(&id).copied().unwrap_or(0),
+        created: vec![mailcraft_model::DavCreated {
+            event: series.id,
+            href: copy_href.clone(),
+            etag: "\"2\"".into(),
+            outcome: mailcraft_model::DavPut::Created,
+        }],
+        ..Default::default()
+    };
+    s.run("sync.applyDav", &json!({"result": created})).unwrap();
+    let waiting = s.run("sync.davRequest", &json!({"account": id})).unwrap();
+    assert!(waiting["ask"]["deletes"].as_array().unwrap().is_empty(), "a create response alone is not proof of the copy");
+
+    let altered = raw.replace("X-VENDOR-PROPERTY:preserve", "X-VENDOR-PROPERTY:altered");
+    let incomplete = DavChange { href: copy_href.clone(), etag: "\"2\"".into(), raw: Some(altered), gone: false };
+    apply(&mut s, id, None, vec![read_in(SIDE_COLLECTION, vec![incomplete], false, true, "side-token-2")]);
+    let waiting = s.run("sync.davRequest", &json!({"account": id})).unwrap();
+    assert!(waiting["ask"]["deletes"].as_array().unwrap().is_empty(), "a different target resource cannot replace the source");
+
+    let copied = DavChange { href: copy_href, etag: "\"3\"".into(), raw: Some(raw.into()), gone: false };
+    apply(&mut s, id, None, vec![read_in(SIDE_COLLECTION, vec![copied], false, true, "side-token-3")]);
+    let delete = s.run("sync.davRequest", &json!({"account": id})).unwrap();
+    assert_eq!(delete["ask"]["deletes"][0]["href"], format!("{COLLECTION}weekly.ics"));
+    assert_eq!(delete["ask"]["deletes"][0]["etag"], "\"1\"");
+}
+
+#[test]
+fn a_caldav_series_without_its_cached_resource_cannot_be_moved() {
+    let (mut s, id) = session();
+    let raw = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:weekly@example.org\r\nDTSTART:20261102T100000Z\r\nRRULE:FREQ=WEEKLY;COUNT=4\r\nSUMMARY:Standup\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n";
+    apply(
+        &mut s,
+        id,
+        Some(listing_with_side()),
+        vec![read(vec![change("weekly.ics", "\"1\"", raw)], true, true, ""), read_in(SIDE_COLLECTION, vec![], true, true, "side-token")],
+    );
+    let series = s.mailbox.events.values().find(|event| event.title == "Standup").unwrap().clone();
+    let source_calendar = series.calendar;
+    let side = s.mailbox.calendars.iter().find(|calendar| calendar.origin.id == SIDE_COLLECTION).unwrap().id;
+
+    assert!(s.run("calendar.edit", &json!({"id": series.id, "calendar": side})).is_err());
+    assert_eq!(s.mailbox.event(series.id).unwrap().calendar, source_calendar);
+    assert!(s.mailbox.event_changes.is_empty());
 }
 
 #[test]

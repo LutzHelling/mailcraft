@@ -1,0 +1,1 @@
+| 2026-12-18 | #209 D6 follow-up: a complete CalDAV series resource, including changed occurrences and unknown properties, can be moved between writable calendars of the same account; the original is removed only after the destination copy has been read; an unavailable or unverifiable source resource refuses the move |

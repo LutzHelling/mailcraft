@@ -200,7 +200,7 @@ gap is listed under [Gaps against CASA](#gaps-against-casa).
 
 | CASA | ASVS | Requirement (our words) | How MailCraft meets it | Status |
 |---|---|---|---|---|
-| 5.2.1 | 12.2.1 | Untrusted files are limited to expected kinds and never run directly | An attachment never opens by itself. Programs, scripts, shortcuts, installers and disk images are refused; active documents ask first (`crates/engine/src/opening.rs`: `verdict`). On Linux and the BSDs only kinds the desktop knows by name open. An opened file is marked as from the Internet (Mark of the Web, quarantine; `crates/engine/src/mark.rs`). Agents can never open an attachment ([`mcp.md`](mcp.md)) | Met |
+| 5.2.1 | 12.2.1 | Untrusted files are limited to expected kinds and never run directly | An attachment never opens by itself. Programs, scripts, shortcuts, installers and disk images are refused; active documents ask first (`crates/engine/src/opening.rs`: `verdict`). On Linux and the BSDs only kinds the desktop knows by name open. An opened file is marked as from the Internet (Mark of the Web, quarantine; `crates/engine/src/mark.rs`). Agents can never open an attachment ([`mcp.md`](mcp.md)). A CalDAV series move uses only the cached resource matching its ETag, after the complete component structure, UID and recurrence identifiers are checked; the bytes are copied, never run (`crates/engine/src/cmd/dav_sync.rs`, `crates/ical/src/patch.rs`, regression tests) | Met |
 
 ### 6 Configuration
 

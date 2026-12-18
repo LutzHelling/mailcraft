@@ -73,3 +73,4 @@ mailcraft-engine = { workspace = true, features = ["test-support"] }
 mailcraft-pst = { workspace = true, features = ["test-writer"] }
 mailcraft-i18n = { workspace = true, features = ["test-support"] }
 proptest = { workspace = true }
+tempfile = { workspace = true }

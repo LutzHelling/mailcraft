@@ -1,0 +1,1 @@
+- With CalDAV writes enabled, move a complete recurring series between writable calendars in the same account without losing changed occurrences or server-specific properties; the original is removed only after the copy is read ([#209](https://github.com/UCSLabs/mailcraft/issues/209)).

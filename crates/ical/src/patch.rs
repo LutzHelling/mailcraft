@@ -5,6 +5,10 @@
 //! attachments, another program's own properties, the zones it names) is kept as it came, folded
 //! as it came (RFC 5545 section 3.1).
 
+use std::collections::HashSet;
+
+use mailcraft_model::Event;
+
 use crate::values::When;
 
 /// The properties of the event that are always written anew: the stamps of a change.
@@ -89,6 +93,101 @@ fn in_alarm(g: &Group<'_>, path: &[String]) -> bool {
 
 fn events(groups: &[Group<'_>]) -> usize {
     groups.iter().filter(|g| g.name == "BEGIN" && value(g).eq_ignore_ascii_case("VEVENT")).count()
+}
+
+/// Keep a complete recurring calendar resource byte-for-byte when moving its series. Refuse
+/// resources that do not unambiguously contain this series as their only UID.
+pub fn copy_series_resource(doc: &str, event: &Event) -> Option<String> {
+    if doc.len() > mailcraft_model::dav_down::MAX_RAW || event.uid.is_empty() || event.recurrence.is_none() {
+        return None;
+    }
+    let groups = groups(doc)?;
+    let paths = paths(&groups)?;
+    if groups.first().is_none_or(|g| g.name != "BEGIN" || !value(g).eq_ignore_ascii_case("VCALENDAR"))
+        || groups.last().is_none_or(|g| g.name != "END" || !value(g).eq_ignore_ascii_case("VCALENDAR"))
+        || groups.iter().filter(|g| g.name == "BEGIN" && value(g).eq_ignore_ascii_case("VCALENDAR")).count() != 1
+        || groups.iter().filter(|g| g.name == "END" && value(g).eq_ignore_ascii_case("VCALENDAR")).count() != 1
+    {
+        return None;
+    }
+
+    let mut keys = HashSet::new();
+    let mut master = false;
+    for (at, group) in groups.iter().enumerate() {
+        let parent = paths.get(at)?;
+        if group.name == "BEGIN" && parent.len() == 1 && parent.first().is_some_and(|name| name == "VCALENDAR") {
+            let component = value(group);
+            if !component.eq_ignore_ascii_case("VEVENT") && !component.eq_ignore_ascii_case("VTIMEZONE") {
+                return None;
+            }
+        }
+        if group.name != "BEGIN"
+            || !value(group).eq_ignore_ascii_case("VEVENT")
+            || parent.len() != 1
+            || parent.first().is_none_or(|name| name != "VCALENDAR")
+        {
+            continue;
+        }
+
+        let end = (at + 1..groups.len()).find(|&index| {
+            groups.get(index).is_some_and(|candidate| {
+                candidate.name == "END"
+                    && value(candidate).eq_ignore_ascii_case("VEVENT")
+                    && paths.get(index).is_some_and(|path| path.len() == 1 && path.first().is_some_and(|name| name == "VCALENDAR"))
+            })
+        })?;
+        let mut uid = None;
+        let mut recurrence_id = None;
+        let mut recurring = false;
+        for index in at + 1..end {
+            let path = paths.get(index)?;
+            if path.len() != 2 || path.first().is_none_or(|name| name != "VCALENDAR") || path.get(1).is_none_or(|name| name != "VEVENT") {
+                continue;
+            }
+            let property = groups.get(index)?;
+            match property.name.as_str() {
+                "UID" => {
+                    if uid.replace(property_value(property)?).is_some() {
+                        return None;
+                    }
+                }
+                "RECURRENCE-ID" => {
+                    let value = property_value(property)?;
+                    if value.is_empty() || recurrence_id.replace(value).is_some() {
+                        return None;
+                    }
+                }
+                "RRULE" | "RDATE" => recurring = true,
+                _ => {}
+            }
+        }
+        if uid.as_deref() != Some(event.uid.as_str()) {
+            return None;
+        }
+        let recurrence_id = recurrence_id.unwrap_or_default();
+        if !keys.insert(recurrence_id.clone()) {
+            return None;
+        }
+        if recurrence_id.is_empty() {
+            if master || !recurring {
+                return None;
+            }
+            master = true;
+        }
+    }
+    master.then(|| doc.to_string())
+}
+
+fn property_value(group: &Group<'_>) -> Option<String> {
+    let mut value = String::new();
+    for (index, line) in group.lines.iter().enumerate() {
+        if index == 0 {
+            value.push_str(line.split_once(':')?.1);
+        } else {
+            value.push_str(line.get(1..)?);
+        }
+    }
+    Some(value.trim().to_string())
 }
 
 /// A document's zones: each one's `TZID` and the groups of its block.
