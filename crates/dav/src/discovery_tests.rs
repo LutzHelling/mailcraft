@@ -1585,3 +1585,52 @@ fn an_unproven_home_that_refuses_the_password_fails_only_itself_and_is_sent_it_n
     assert!(world.to("web.example.net").iter().any(|s| s.path == "/" && !s.credential));
     assert_eq!(world.to("web.example.net").iter().filter(|s| s.credential).count(), 1);
 }
+
+/// A Nextcloud as it answers: its root is no DAV resource (405), `/.well-known/caldav` sends on
+/// to the DAV root, and that asks for a sign-in with a bare Basic 401 (no `DAV` header).
+fn nextcloud_like() -> World {
+    let world = World::new(&["https://cloud.example.net"]).with(|r| {
+        let origin = Origin::parse(r.url()).unwrap();
+        match origin.path(r.url()).unwrap_or_default().as_str() {
+            "/" => Some(Ok(HttpResponse::new(405, Vec::new()))),
+            "/.well-known/caldav" | "/.well-known/carddav" => Some(Ok(redirect("https://cloud.example.net/dav/"))),
+            _ => None,
+        }
+    });
+    world.servers[0].set_quirks(Quirks { bare_401: true, ..Quirks::default() });
+    world
+}
+
+#[test]
+fn a_host_typed_alone_is_also_asked_at_its_well_known_address() {
+    for (kind, well_known) in [(Kind::Calendar, "/.well-known/caldav"), (Kind::AddressBook, "/.well-known/carddav")] {
+        let world = nextcloud_like();
+        let mut disc = typed(kind, "https://cloud.example.net");
+        let done = found(disc.run(&world, no_srv, never_asked));
+        if kind == Kind::Calendar {
+            assert_eq!(names(done.calendars().unwrap()), ["Work", "Shared"]);
+        } else {
+            assert_eq!(done.contacts().unwrap().collections().address_books.len(), 1);
+        }
+        // The root first, then the well-known address, both without the password; the password
+        // only after the DAV root's own 401, and never to another host.
+        let sent = world.sent();
+        assert_eq!((sent[0].path.as_str(), sent[0].credential), ("/", false), "{sent:?}");
+        assert_eq!((sent[1].path.as_str(), sent[1].credential), (well_known, false), "{sent:?}");
+        assert!(world.credentialed().iter().all(|(origin, path)| origin == "https://cloud.example.net" && path.starts_with("/dav/")));
+        assert!(world.sent().iter().all(|s| s.origin == "https://cloud.example.net"));
+        only_after_a_challenge(&world);
+    }
+    // The same with a slash after the host.
+    let world = nextcloud_like();
+    assert!(matches!(typed(Kind::Calendar, "https://cloud.example.net/").run(&world, no_srv, never_asked), Outcome::Found(_)));
+}
+
+#[test]
+fn an_address_typed_with_a_path_is_still_the_only_place_asked() {
+    let world = nextcloud_like();
+    let mut disc = typed(Kind::Calendar, "https://cloud.example.net/nothing-here/");
+    assert!(matches!(disc.run(&world, no_srv, never_asked), Outcome::Failed(_)));
+    assert!(world.sent().iter().all(|s| !s.path.starts_with("/.well-known/")), "{:?}", world.sent());
+    assert!(world.credentialed().is_empty() || world.credentialed().iter().all(|(_, p)| p == "/nothing-here/"));
+}

@@ -12,7 +12,9 @@
 //! The rules (spec C3):
 //!
 //! - **Where it looks**, in order, for each of calendars and contacts: the address the owner typed
-//!   and nothing else ([`Discovery::typed`]); else, for a known provider (iCloud, Fastmail:
+//!   and nothing else ([`Discovery::typed`]), except that a typed host with no path (the server's
+//!   own address, `https://cloud.example.org`) is also asked at its well-known address on that same
+//!   host when its root is not a calendar server (RFC 6764 §5: a Nextcloud's root answers 405); else, for a known provider (iCloud, Fastmail:
 //!   `mailcraft_model::provider::dav_by_domain`), the provider's own address and nothing else;
 //!   else, for the domain of the address (only the domain goes out, in the SRV and TXT names,
 //!   RFC 6764 §3–4): the SRV record of `_caldavs._tcp` / `_carddavs._tcp` and its TXT `path=`
@@ -790,7 +792,15 @@ impl Discovery {
     /// The places to ask for `kind`, in order.
     fn candidates(&self, kind: Kind) -> VecDeque<Target> {
         if let Some(Some(url)) = self.typed.get(kind_index(kind)) {
-            return VecDeque::from([Target::Probe(url.clone())]);
+            let mut queue = VecDeque::from([Target::Probe(url.clone())]);
+            // A host typed alone: its well-known address too, on the same origin (so it is the
+            // owner's as the typed address is), after the address itself.
+            if let Ok(origin) = Origin::parse(url)
+                && origin.path(url).is_ok_and(|path| path == "/")
+            {
+                queue.push_back(Target::Probe(format!("{}{}", origin.base(), well_known(kind))));
+            }
+            return queue;
         }
         if let Some(preset) = self.preset {
             let url = if kind == Kind::Calendar { preset.caldav } else { preset.carddav };
