@@ -43,7 +43,7 @@ struct Line {
 
 impl HttpExchange for Line {
     fn exchange(&self, request: &HttpRequest) -> Result<HttpResponse, TransportError> {
-        if self.left.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1)).is_err() {
+        if self.left.try_update(Ordering::SeqCst, Ordering::SeqCst, |n| n.checked_sub(1)).is_err() {
             return Err(TransportError::Unreachable);
         }
         self.server.exchange(request)

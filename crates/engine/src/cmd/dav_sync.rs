@@ -1046,7 +1046,7 @@ fn series_move_resource(s: &Session, account: Id, before: &Event, target: Id) ->
     }
     super::remote::writable_for_new(s, source_calendar.id)?;
     let path = s.path.as_deref().ok_or_else(raw)?;
-    let document = crate::dav_raw::read(path, account, resource_of(&before.origin.id), &before.origin.change_key).ok_or_else(raw)?;
+    let document = raw::read(path, account, resource_of(&before.origin.id), &before.origin.change_key).ok_or_else(raw)?;
     mailcraft_ical::copy_series_resource(&document, before)
         .ok_or_else(|| fail("The complete series resource could not be verified. Synchronize the source calendar and try again."))
 }
